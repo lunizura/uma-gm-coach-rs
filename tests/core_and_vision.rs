@@ -1,13 +1,16 @@
 use uma_gm_coach::core::{
-    analyze_tree, auto_build_deck, calc_parent_odds, deck_telemetry, discounted_sp, eff_stat,
-    evaluate_turn, grade_run_checkpoint, race_reward, white_spark_loop_odds,
-    white_spark_proc_2_aprils, RiskTag, TreeStatus,
+    analyze_tree, appearance_probs, auto_build_deck, calc_parent_odds, deck_telemetry,
+    discounted_sp, eff_stat, effective_fb_mult, evaluate_card_gm, evaluate_turn, find_card,
+    grade_run_checkpoint, race_reward, simulate_deck_gm, simulate_training_gain,
+    white_spark_loop_odds, white_spark_proc_2_aprils, PresentCard, RiskTag, TrainingSimInput,
+    TreeStatus,
 };
-use uma_gm_coach::data::{FragColor, FragType, Shard, CARDS};
-use uma_gm_coach::state::{AppProfile, RectNorm};
+use uma_gm_coach::data::{card_lb_stats, FragColor, FragType, Rarity, Shard, CARDS};
+use uma_gm_coach::state::{ActiveWisdom, AppProfile, RectNorm, RunState};
 use uma_gm_coach::vision::{
     classify_shard_bar, detect_energy_pct, match_card, match_event, match_skills, match_uma,
-    parse_fail_pct, parse_lv_to_lb, parse_sparks, parse_stats_row, RgbaFrame,
+    parse_fail_pct, parse_lv_to_lb, parse_lv_to_lb_for_rarity, parse_sparks, parse_stats_row,
+    RgbaFrame,
 };
 
 fn shard(c: FragColor) -> Shard {
@@ -192,3 +195,298 @@ fn test_ocr_parsers_and_fuzzy_matchers() {
     assert_eq!(sp.pink_stars, 3);
     assert!(sp.whites.iter().any(|w| w == "Groundwork"));
 }
+
+#[test]
+fn test_exact_training_gain_and_caps() {
+    let prof = AppProfile::default();
+    let fm = find_card(&prof, "finemo").unwrap();
+    let (fm_s, _, fm_u) = card_lb_stats(&fm, 4);
+    assert!((effective_fb_mult(&fm_s, fm_u) - 1.375).abs() < 1e-6);
+
+    let kita = find_card(&prof, "kitasan").unwrap();
+    let (k_s, _, k_u) = card_lb_stats(&kita, 4);
+    let (p_spec, p_off, p_abs) = appearance_probs(kita.card_type, &k_s, false);
+    assert!((p_spec - 216.0 / 666.0).abs() < 1e-6);
+    assert!((p_off - 100.0 / 666.0).abs() < 1e-6);
+    assert!((p_abs - 50.0 / 666.0).abs() < 1e-6);
+
+    let ramonu = find_card(&prof, "ramonu").unwrap();
+    let (r_s, _, r_u) = card_lb_stats(&ramonu, 4);
+    assert_eq!(r_s.stat_bonus, [0, 0, 0, 0, 2, 1]); // Fixed Euophrys type-116 +3 SP bug
+    assert_eq!(r_s.te, 0);
+
+    let maru = find_card(&prof, "maruzensky_spd").unwrap();
+    let (m_s, _, m_u) = card_lb_stats(&maru, 4);
+    assert_eq!(m_s.te, 0);
+
+    // Check Awful negative mood penalty vs Great mood
+    let sim_mood = |mood: &str| {
+        simulate_training_gain(&TrainingSimInput {
+            facility_idx: 0,
+            facility_lvl: 5,
+            is_summer: false,
+            active_wisdom: ActiveWisdom::None,
+            mood: mood.into(),
+            growth: [0; 5],
+            current_stats: [500; 5],
+            pre_energy: 80,
+            lvl_red: 0,
+            lvl_blue: 0,
+            lvl_yellow: 0,
+            passive_bonus: [0; 6],
+            ramonu_spd_skills: 5,
+            practice_perfect: false,
+            practice_poor: false,
+            present: vec![PresentCard {
+                card_type: kita.card_type,
+                stats: k_s,
+                unique: k_u,
+                is_bonded: false,
+                pure_passion: false,
+            }],
+        })
+    };
+    assert!(sim_mood("Awful").mood_mult < 0.75);
+    assert!(sim_mood("Great").total_gains[0] > sim_mood("Awful").total_gains[0]);
+
+    // Check Ramonu dynamic TE (+20% at 5 speed skills) and Maruzensky (+25% at Lv5)
+    let ram_res = simulate_training_gain(&TrainingSimInput {
+        facility_idx: 4,
+        facility_lvl: 5,
+        is_summer: false,
+        active_wisdom: ActiveWisdom::None,
+        mood: "Great".into(),
+        growth: [0; 5],
+        current_stats: [500; 5],
+        pre_energy: 80,
+        lvl_red: 0,
+        lvl_blue: 0,
+        lvl_yellow: 0,
+        passive_bonus: [0; 6],
+        ramonu_spd_skills: 5,
+        practice_perfect: false,
+        practice_poor: false,
+        present: vec![PresentCard {
+            card_type: ramonu.card_type,
+            stats: r_s,
+            unique: r_u,
+            is_bonded: true,
+            pure_passion: false,
+        }],
+    });
+    assert!((ram_res.te_pct - 20.0).abs() < 1e-6);
+    assert_eq!(ram_res.energy_delta, 10); // +5 base +5 Wit Friendship Recovery
+
+    let maru_res = simulate_training_gain(&TrainingSimInput {
+        facility_idx: 0,
+        facility_lvl: 5,
+        is_summer: false,
+        active_wisdom: ActiveWisdom::None,
+        mood: "Great".into(),
+        growth: [0; 5],
+        current_stats: [500; 5],
+        pre_energy: 80,
+        lvl_red: 0,
+        lvl_blue: 0,
+        lvl_yellow: 0,
+        passive_bonus: [0; 6],
+        ramonu_spd_skills: 0,
+        practice_perfect: false,
+        practice_poor: false,
+        present: vec![PresentCard {
+            card_type: maru.card_type,
+            stats: m_s,
+            unique: m_u,
+            is_bonded: true,
+            pure_passion: false,
+        }],
+    });
+    assert!((maru_res.te_pct - 25.0).abs() < 1e-6);
+
+    // Massive triple-rainbow Speed Lv6 (Red Wisdom) hits 100 pure cap, adds GM Red bonus separately,
+    // and halves separately past 1200!
+    let tachyon = find_card(&prof, "tachyon_spd").unwrap();
+    let (t_s, _, t_u) = card_lb_stats(&tachyon, 4);
+    let cap_res = simulate_training_gain(&TrainingSimInput {
+        facility_idx: 0,
+        facility_lvl: 5,
+        is_summer: false,
+        active_wisdom: ActiveWisdom::Yellow, // force all rainbow
+        mood: "Great".into(),
+        growth: [20, 0, 10, 0, 0],
+        current_stats: [1250, 500, 500, 500, 500],
+        pre_energy: 80,
+        lvl_red: 5,
+        lvl_blue: 5,
+        lvl_yellow: 5,
+        passive_bonus: [10, 0, 10, 0, 0, 5],
+        ramonu_spd_skills: 5,
+        practice_perfect: false,
+        practice_poor: false,
+        present: vec![
+            PresentCard { card_type: kita.card_type, stats: k_s, unique: k_u, is_bonded: true, pure_passion: false },
+            PresentCard { card_type: maru.card_type, stats: m_s, unique: m_u, is_bonded: true, pure_passion: false },
+            PresentCard { card_type: tachyon.card_type, stats: t_s, unique: t_u, is_bonded: true, pure_passion: false },
+            PresentCard { card_type: fm.card_type, stats: fm_s, unique: fm_u, is_bonded: false, pure_passion: false },
+        ],
+    });
+    assert!(cap_res.hit_100_cap[0], "Expected pure Speed gain > 100");
+    assert_eq!(cap_res.rainbow_count, 4, "Yellow Wisdom must force all 4 cards to rainbow");
+    assert_eq!(cap_res.pure_gains[0], 50, "100 pure cap halved above 1200 -> 50");
+    assert!(cap_res.red_bonus_gains[0] > 0, "GM Red Bonus should be added on top of 100 cap");
+    assert_eq!(cap_res.total_gains[0], cap_res.pure_gains[0] + cap_res.red_bonus_gains[0]);
+
+    // Blue Wisdom double-dip check
+    let blue_res = simulate_training_gain(&TrainingSimInput {
+        facility_idx: 0,
+        facility_lvl: 4,
+        is_summer: false,
+        active_wisdom: ActiveWisdom::Blue,
+        mood: "Great".into(),
+        growth: [0; 5],
+        current_stats: [500; 5],
+        pre_energy: 80,
+        lvl_red: 2,
+        lvl_blue: 2,
+        lvl_yellow: 2,
+        passive_bonus: [8, 0, 8, 0, 0, 4],
+        ramonu_spd_skills: 5,
+        practice_perfect: false,
+        practice_poor: false,
+        present: vec![
+            PresentCard { card_type: kita.card_type, stats: k_s, unique: k_u, is_bonded: true, pure_passion: false },
+            PresentCard { card_type: fm.card_type, stats: fm_s, unique: fm_u, is_bonded: false, pure_passion: false },
+        ],
+    });
+    assert_eq!(blue_res.blue_extra_sp, 40);
+    assert_eq!(blue_res.blue_extra_stat_est, 2 * (6 + 8));
+
+    // Bonded off-specialty TE check (Marvelous Sunday Speed on Wit keeps +15% bonded TE)
+    let marv = find_card(&prof, "marvelous_spd").unwrap();
+    let (mv_s, _, mv_u) = card_lb_stats(&marv, 4);
+    let marv_off = simulate_training_gain(&TrainingSimInput {
+        facility_idx: 4,
+        facility_lvl: 3,
+        is_summer: false,
+        active_wisdom: ActiveWisdom::None,
+        mood: "Great".into(),
+        growth: [0; 5],
+        current_stats: [500; 5],
+        pre_energy: 80,
+        lvl_red: 0,
+        lvl_blue: 0,
+        lvl_yellow: 0,
+        passive_bonus: [0; 6],
+        ramonu_spd_skills: 0,
+        practice_perfect: false,
+        practice_poor: false,
+        present: vec![PresentCard {
+            card_type: marv.card_type,
+            stats: mv_s,
+            unique: mv_u,
+            is_bonded: true,
+            pure_passion: false,
+        }],
+    });
+    assert!(marv_off.te_pct >= 15.0, "Expected bonded off-specialty TE >= 15%, got {}", marv_off.te_pct);
+}
+
+#[test]
+fn test_per_lb_card_efficiency_and_cliffs() {
+    let prof = AppProfile::default();
+    let prog = find_card(&prof, "prog").unwrap();
+    let (prog_s, _, _) = card_lb_stats(&prog, 4);
+    assert_eq!(prog_s.race_bonus, 0);
+
+    let haru = find_card(&prof, "haru").unwrap();
+    let (h0, _, _) = card_lb_stats(&haru, 0);
+    let (h1, _, _) = card_lb_stats(&haru, 1);
+    let (h2, _, _) = card_lb_stats(&haru, 2);
+    let (h4, _, _) = card_lb_stats(&haru, 4);
+    assert_eq!(h0.stat_bonus[5], 0);
+    assert_eq!(h0.unique_fb, 0);
+    assert_eq!(h0.race_bonus, 1);
+    assert_eq!(h0.init_bond, 0);
+    assert_eq!(h1.stat_bonus[5], 1);
+    assert_eq!(h1.unique_fb, 0);
+    assert_eq!(h2.unique_fb, 10);
+    assert_eq!(h2.race_bonus, 8);
+    assert_eq!(h4.stat_bonus[5], 1);
+    assert_eq!(h4.init_bond, 0);
+    assert_eq!(h4.race_bonus, 10);
+
+    let creek = find_card(&prof, "creek").unwrap();
+    assert_eq!(card_lb_stats(&creek, 0).0.init_bond, 0);
+    assert_eq!(card_lb_stats(&creek, 2).0.init_bond, 0);
+    assert_eq!(card_lb_stats(&creek, 4).0.init_bond, 30);
+
+    // Per-LB EV comparison: 0LB Kitasan < MLB Shinko & MLB Sweep; MLB Kitasan > both
+    let k_card = find_card(&prof, "kitasan").unwrap();
+    let sh_card = find_card(&prof, "shinko_sr").unwrap();
+    let sw_card = find_card(&prof, "sweep_sr").unwrap();
+    let r_card = find_card(&prof, "ramonu").unwrap();
+
+    let k_ev = evaluate_card_gm(&prof, &k_card, 0, &[]);
+    let sh_ev = evaluate_card_gm(&prof, &sh_card, 4, &[]);
+    let sw_ev = evaluate_card_gm(&prof, &sw_card, 4, &[]);
+    let r_ev = evaluate_card_gm(&prof, &r_card, 4, &[]);
+
+    assert!(
+        k_ev.lb_scores[0] < sh_ev.total_score && k_ev.lb_scores[0] < sw_ev.total_score,
+        "Expected 0LB Kitasan ({:.1}) < MLB Shinko ({:.1}) & MLB Sweep ({:.1})",
+        k_ev.lb_scores[0], sh_ev.total_score, sw_ev.total_score
+    );
+    assert!(
+        k_ev.lb_scores[4] > sh_ev.total_score && k_ev.lb_scores[4] > sw_ev.total_score,
+        "Expected MLB Kitasan ({:.1}) > MLB Shinko ({:.1}) & MLB Sweep ({:.1})",
+        k_ev.lb_scores[4], sh_ev.total_score, sw_ev.total_score
+    );
+    assert!(k_ev.lb_scores[4] > k_ev.lb_scores[2] + 50.0, "Expected strong Kitasan LB3/MLB cliff");
+    assert!(r_ev.lb_scores[4] > r_ev.lb_scores[0] + 40.0, "Expected strong Ramonu 0LB->MLB cliff");
+}
+
+#[test]
+fn test_deck_projection_and_auto_build_ev() {
+    let mut prof = AppProfile::default();
+    prof.load_whale_preset();
+    let proj = simulate_deck_gm(&prof);
+    assert!(proj.projected_raw[0] >= 1100, "Expected strong Speed projection, got {}", proj.projected_raw[0]);
+    assert!(proj.projected_raw[5] >= 1500, "Expected high GM SP projection, got {}", proj.projected_raw[5]);
+    assert!(proj.rainbow_1plus_pct[0] > 15.0 && proj.rainbow_1plus_pct[4] > 15.0);
+    assert!(proj.total_deck_score > 1000.0);
+
+    // 0LB Kitasan should be passed over for MLB Shinko & MLB Sweep in auto_build_deck
+    let mut f2p = AppProfile::default();
+    f2p.owned.clear();
+    f2p.owned.insert("prog".into(), 1);
+    f2p.owned.insert("kitasan".into(), 0);
+    f2p.owned.insert("shinko_sr".into(), 4);
+    f2p.owned.insert("sweep_sr".into(), 4);
+    f2p.owned.insert("daiwa_wit_sr".into(), 4);
+    f2p.owned.insert("haru".into(), 4);
+    let (deck, _) = auto_build_deck(&f2p);
+    assert!(deck.contains(&"shinko_sr".to_string()));
+    assert!(deck.contains(&"sweep_sr".to_string()));
+}
+
+#[test]
+fn test_sr_vs_ssr_lv_to_lb_and_profile_compat() {
+    assert_eq!(parse_lv_to_lb_for_rarity("Lv 45 / 45", Rarity::SR), Some(4));
+    assert_eq!(parse_lv_to_lb_for_rarity("Lv 45 / 50", Rarity::SSR), Some(3));
+    assert_eq!(parse_lv_to_lb_for_rarity("Lv 35 / 45", Rarity::SR), Some(2));
+    assert_eq!(parse_lv_to_lb_for_rarity("Lv 35 / 50", Rarity::SSR), Some(1));
+
+    // Deserialize a v0.1.0 RunState JSON missing active_wisdom, facility_lvls, practice_perfect, practice_poor
+    let mut v = serde_json::to_value(RunState::default()).unwrap();
+    let obj = v.as_object_mut().unwrap();
+    obj.remove("active_wisdom");
+    obj.remove("facility_lvls");
+    obj.remove("practice_perfect");
+    obj.remove("practice_poor");
+    let loaded: RunState = serde_json::from_value(v).expect("v0.1.0 RunState JSON should deserialize cleanly");
+    assert_eq!(loaded.active_wisdom, ActiveWisdom::None);
+    assert_eq!(loaded.facility_lvls, [1, 1, 1, 1, 1]);
+    assert!(!loaded.practice_perfect);
+    assert!(!loaded.practice_poor);
+}
+

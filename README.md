@@ -4,7 +4,14 @@ A fast, **100% read-only** native Rust desktop companion & floating overlay for 
 
 - **Zero external installs on Windows:** Uses built-in Win32 GDI capture (`PrintWindow` with `BitBlt` fallback) and Windows 10/11 WinRT `OcrEngine`.
 - **100% read-only & safe:** Only takes window screenshots like your eyes do. Never reads game memory, injects DLLs, or sends mouse/keyboard inputs.
-- **Covers everything:** Live Training Turns & 8-Slot Insight Tree, Support Cards & Auto-Deck Builder (HL4→0 Hint Pruning), Umas & Evolved Skills, Veteran Parents & Spark Looping Math, Dialogue Events, SP/Skill Shop Calculator, PvP/Glue Benchmarks, and live ROI Calibration.
+- **Covers everything:** Live Training Turns & 8-Slot Insight Tree, Exact Datamined Training Gain Calculator, Support Card Efficiency Comparator & Auto-Deck Builder (HL4→0 Hint Pruning), Projected Career Stats & Rainbow Odds, Umas & Evolved Skills, Veteran Parents & Spark Looping Math, Dialogue Events, SP/Skill Shop Calculator, PvP/Glue Benchmarks, and live ROI Calibration.
+
+## What's New in v0.2.0 (Exact Datamined Math Engine)
+
+- **40-Card Exact Per-LB (`0LB..MLB`) Database:** Replaced heuristic card power ratings with exact `master.mdb` per-limit-break stats across all 40 cards (`FB`, `TE`, `MoodEff`, `SPrio`, `Stat/SP Bonus`, `Init Bond`, `Race Bonus`, `Hint Lv/Freq`, `Wit Rec`, `Energy Disc`, `Fail Prot`, and event totals), including manual overrides for conditional uniques (Ramonu, Maruzensky Speed, Oguri Wit, Bourbon Wit, Sirius Wit) and 2LB-locked welfares (Haru Urara, Katsuragi, Kris Guts).
+- **Exact Cygames + Grandmasters Training Gain Calculator:** Collapsible Live Coach simulator with 1-click **Apply to Turn Row** implementing multiplicative Friendship Bonus, additive TE/MoodEff (including bonded off-specialty bonuses), `1 + 0.05×N` headcount scaling, the pure `100` stat cap, GM Fragment/Crystal + Goddess Insight Red Bonus ordering, separate `>1200` halving, **Blue Wisdom** 2× double-dip, **Yellow Wisdom** all-rainbow override, **Red Wisdom** Lv6 tables, and a calibrated quadratic failure% model (with Practice Perfect/Poor).
+- **Exact `2ⁿ` Subset-Combinatorics Card EV & Career Projections:** New **Support Card Efficiency Comparator** (with *Owned Only*, *Force MLB*, and type filters, plus `0LB → MLB` cliff preview) and **Projected Career Stats & Rainbow Odds** panel (`1+` / `2+` rainbow collision odds, projected raw/effective stats, net energy, and estimated rests).
+- **Upgraded Auto-Deck Builder, Turn EV & Compact HUD:** Type-cap-aware greedy EV deck selection (using single-LB fast evaluation), tiered Normal/Severe failure costs & `GM_BASE_ENERGY` in Turn EV, Active Wisdom HUD pill (`F11`), extended Custom Card stat inputs, and separate **SR vs SSR Level-to-LB OCR** (`Lv 45/45` SR → `MLB` vs `Lv 45/50` SSR → `LB3`).
 
 ## Quick Start (Windows 10/11)
 
