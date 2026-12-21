@@ -133,6 +133,30 @@ pub struct TurnOptionInput {
     pub cards: u8,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ActiveWisdom {
+    #[default]
+    None,
+    Red,
+    Blue,
+    Yellow,
+}
+
+impl ActiveWisdom {
+    pub fn label(&self) -> &'static str {
+        match self {
+            ActiveWisdom::None => "None",
+            ActiveWisdom::Red => "Red (Lv6!)",
+            ActiveWisdom::Blue => "Blue (2× Frag)",
+            ActiveWisdom::Yellow => "Yellow (All-Rb)",
+        }
+    }
+}
+
+fn default_facility_lvls() -> [u8; 5] {
+    [1, 1, 1, 1, 1]
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunState {
     pub phase_id: String,
@@ -154,6 +178,14 @@ pub struct RunState {
     pub bursts: u8,
     pub frags: Vec<Shard>,
     pub tie_winner: FragColor,
+    #[serde(default)]
+    pub active_wisdom: ActiveWisdom,
+    #[serde(default = "default_facility_lvls")]
+    pub facility_lvls: [u8; 5],
+    #[serde(default)]
+    pub practice_perfect: bool,
+    #[serde(default)]
+    pub practice_poor: bool,
     pub facilities: [TurnOptionInput; 5],
     pub rest_on: bool,
     pub rest_color: FragColor,
@@ -190,6 +222,10 @@ impl Default for RunState {
             bursts: 3,
             frags: Vec::new(),
             tie_winner: FragColor::R,
+            active_wisdom: ActiveWisdom::None,
+            facility_lvls: [2, 1, 2, 1, 2],
+            practice_perfect: false,
+            practice_poor: false,
             facilities: [
                 TurnOptionInput { on: true, gain: 42, sp: 8, fail_pct: 0, color: FragColor::R, cnt: 2, is_sp_frag: false, rainbow: true, prog: false, hint: false, cards: 2 },
                 TurnOptionInput { on: false, gain: 22, sp: 6, fail_pct: 0, color: FragColor::Y, cnt: 1, is_sp_frag: false, rainbow: false, prog: false, hint: false, cards: 1 },

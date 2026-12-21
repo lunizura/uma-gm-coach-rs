@@ -1,3 +1,6 @@
+pub mod card_stats;
+pub use card_stats::*;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -127,6 +130,12 @@ pub struct CardDef {
     pub note: &'static str,
 }
 
+fn default_custom_fb() -> u8 { 25 }
+fn default_custom_te() -> u8 { 5 }
+fn default_custom_me() -> u8 { 20 }
+fn default_custom_sprio() -> u8 { 35 }
+fn default_custom_ib() -> u8 { 20 }
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CustomCard {
     pub id: String,
@@ -137,6 +146,16 @@ pub struct CustomCard {
     pub rb: u8,
     pub sp_bonus: u8,
     pub power: f32,
+    #[serde(default = "default_custom_fb")]
+    pub fb: u8,
+    #[serde(default = "default_custom_te")]
+    pub te: u8,
+    #[serde(default = "default_custom_me")]
+    pub mood_eff: u8,
+    #[serde(default = "default_custom_sprio")]
+    pub sprio: u8,
+    #[serde(default = "default_custom_ib")]
+    pub init_bond: u8,
     pub note: String,
 }
 
@@ -152,6 +171,11 @@ pub struct CardInfo {
     pub sp_bonus: u8,
     pub power: f32,
     pub zero_bond: bool,
+    pub fb: u8,
+    pub te: u8,
+    pub mood_eff: u8,
+    pub sprio: u8,
+    pub init_bond: u8,
     pub gold_skill: String,
     pub tier: String,
     pub pull_verdict: String,
@@ -171,6 +195,11 @@ impl From<&CardDef> for CardInfo {
             sp_bonus: c.sp_bonus,
             power: c.power,
             zero_bond: c.zero_bond,
+            fb: 0,
+            te: 0,
+            mood_eff: 0,
+            sprio: 0,
+            init_bond: 0,
             gold_skill: c.gold_skill.to_string(),
             tier: c.tier.to_string(),
             pull_verdict: c.pull_verdict.to_string(),
@@ -191,7 +220,12 @@ impl From<&CustomCard> for CardInfo {
             rb: c.rb,
             sp_bonus: c.sp_bonus,
             power: c.power,
-            zero_bond: false,
+            zero_bond: c.init_bond == 0,
+            fb: c.fb,
+            te: c.te,
+            mood_eff: c.mood_eff,
+            sprio: c.sprio,
+            init_bond: c.init_bond,
             gold_skill: String::new(),
             tier: "Custom".to_string(),
             pull_verdict: "Owned".to_string(),
@@ -300,246 +334,269 @@ pub const HINT_DISCOUNTS: [f32; 6] = [0.0, 0.10, 0.20, 0.30, 0.35, 0.40];
 pub const STAT_NAMES: [&str; 5] = ["Speed", "Stamina", "Power", "Guts", "Wit"];
 pub const STAT_SHORT: [&str; 5] = ["Spd", "Stam", "Pow", "Guts", "Wit"];
 
+/// [facility 0..5][level 0..6 (Lv1..Lv5, index 5 = Red Wisdom Lv6)][Spd, Stam, Pow, Guts, Wit, SP]
+pub const GM_BASE_TRAINING: [[[u8; 6]; 6]; 5] = [
+    // Speed
+    [[10,0,3,0,0,5],[11,0,3,0,0,5],[12,0,3,0,0,5],[13,0,4,0,0,5],[14,0,5,0,0,5],[15,0,6,0,0,5]],
+    // Stamina
+    [[0,8,0,6,0,5],[0,9,0,6,0,5],[0,10,0,6,0,5],[0,11,0,7,0,5],[0,12,0,8,0,5],[0,13,0,9,0,5]],
+    // Power
+    [[0,4,9,0,0,5],[0,4,10,0,0,5],[0,4,11,0,0,5],[0,5,12,0,0,5],[0,6,13,0,0,5],[0,7,14,0,0,5]],
+    // Guts
+    [[2,0,3,9,0,5],[2,0,3,10,0,5],[2,0,3,11,0,5],[3,0,3,12,0,5],[3,0,4,13,0,5],[4,0,5,14,0,5]],
+    // Wit
+    [[2,0,0,0,8,5],[2,0,0,0,9,5],[2,0,0,0,10,5],[3,0,0,0,11,5],[4,0,0,0,12,5],[5,0,0,0,13,5]],
+];
+
+/// Base energy delta [facility 0..5][level 0..6]
+pub const GM_BASE_ENERGY: [[i8; 6]; 5] = [
+    [-19, -20, -21, -23, -25, -25],
+    [-20, -21, -22, -24, -26, -26],
+    [-20, -21, -22, -24, -26, -26],
+    [-20, -21, -22, -24, -26, -26],
+    [  5,   5,   5,   5,   5,   5],
+];
+
 pub const CARDS: &[CardDef] = &[
     CardDef {
         id: "prog", name: "Progenitors & Guides", aliases: &["progenitors", "ancestors", "guides", "three goddesses", "chasing eternal glory"],
-        card_type: CardType::Group, rarity: Rarity::SSR, hl: 0, rb: 5, sp_bonus: 1, power: 100.0, zero_bond: false,
+        card_type: CardType::Group, rarity: Rarity::SSR, hl: 0, rb: 0, sp_bonus: 1, power: 100.0, zero_bond: false,
         gold_skill: "Divine Speed", tier: "SS (MUST)", pull_verdict: "MUST PULL (Merged Dec 1–25)",
-        note: "Mandatory Scenario Link! 0LB usable; LB1+ ideal. +3 shards w/ Pure Passion & Divine Speed Lv3.",
+        note: "Mandatory Scenario Link! 0% RB, +1 Spd/Stam/Pow at 1LB+, +1 SP in Pure Passion. 0LB usable; LB1+ ideal.",
     },
     CardDef {
         id: "ramonu", name: "Mejiro Ramonu", aliases: &["ramonu", "radiant"],
         card_type: CardType::Wit, rarity: Rarity::SSR, hl: 4, rb: 5, sp_bonus: 1, power: 98.0, zero_bond: false,
         gold_skill: "Superb Gait", tier: "SS (MUST)", pull_verdict: "MUST PULL MLB (Merged Dec 1–25)",
-        note: "Slot #1 HL4 queen! +4% TE per Speed skill (max +20% at 5). Superb Gait.",
+        note: "Slot #1 HL4 queen! +4% TE per Speed skill (max +20% at 5). +2 Wit / +1 SP Bonus at MLB.",
     },
     CardDef {
         id: "kitasan", name: "Kitasan Black", aliases: &["kitasan", "fire at my heels"],
         card_type: CardType::Speed, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 92.0, zero_bond: false,
         gold_skill: "Professor of Curvature", tier: "SS", pull_verdict: "Core (LB3+/MLB)",
-        note: "Universal Speed stat king (80 SPrio/TE). Needs LB3+/MLB to beat top SRs.",
+        note: "Universal Speed stat king (116 eff SPrio, 15% TE, 30% Mood). Needs LB3+/MLB to beat top SRs.",
     },
     CardDef {
         id: "tachyon_spd", name: "Agnes Tachyon", aliases: &["tachyon speed", "q≠0", "agnes tachyon ssr"],
-        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 3, rb: 5, sp_bonus: 1, power: 90.0, zero_bond: false,
+        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 3, rb: 0, sp_bonus: 2, power: 90.0, zero_bond: false,
         gold_skill: "Pace Chaser Corners", tier: "SS", pull_verdict: "Strong Pace/Med",
-        note: "Top Pace/Med Speed card with SP Bonus & strong HL3 hints.",
+        note: "Top Pace/Med Speed card: 44% eff FB, 80 SPrio, +1 Spd / +2 SP Bonus, HL3 hints (0% RB).",
     },
     CardDef {
         id: "maruzensky_spd", name: "Maruzensky", aliases: &["maruzensky speed", "maru speed"],
-        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 3, rb: 5, sp_bonus: 0, power: 91.0, zero_bond: false,
+        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 91.0, zero_bond: false,
         gold_skill: "Top Runner", tier: "SS", pull_verdict: "Front Core (Rerun Mar)",
-        note: "Front Runner Speed king; Top Runner + high TE.",
+        note: "Front Runner Speed king: +5% TE per facility level (up to +25% at Lv5), +1 Spd / +1 Pow.",
     },
     CardDef {
         id: "fuku_spd", name: "Matikanefukukitaru", aliases: &["fukukitaru speed", "fuku speed"],
         card_type: CardType::Speed, rarity: Rarity::SSR, hl: 0, rb: 10, sp_bonus: 0, power: 83.0, zero_bond: false,
         gold_skill: "Right-Handed", tier: "S", pull_verdict: "Luxury High-Roll",
-        note: "High-roll luxury: +30 all stats, 10% RB, −10% En/Fail.",
+        note: "High-roll luxury: +30 all init stats, 10% RB, −10% En/Fail.",
     },
     CardDef {
         id: "eishin_spd", name: "Eishin Flash", aliases: &["eishin speed"],
-        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 82.0, zero_bond: false,
+        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 2, rb: 0, sp_bonus: 1, power: 82.0, zero_bond: false,
         gold_skill: "Take the Chance", tier: "S", pull_verdict: "Late/Med Option",
-        note: "Late/Med Speed; Take the Chance.",
+        note: "Late/Med Speed; +2 Spd / +2 Pow / +1 SP Bonus when bonded (0% RB).",
     },
     CardDef {
         id: "marvelous_spd", name: "Marvelous Sunday", aliases: &["marvelous speed"],
-        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 2, rb: 10, sp_bonus: 0, power: 82.0, zero_bond: false,
+        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 3, rb: 5, sp_bonus: 1, power: 82.0, zero_bond: false,
         gold_skill: "Take the Chance", tier: "S", pull_verdict: "Late/End Option",
-        note: "Late/End Speed; 10% RB, Take the Chance.",
+        note: "Late/End Speed; 5% RB, +15% TE when bonded, HL3.",
     },
     CardDef {
         id: "pocket_spd", name: "Jungle Pocket [Jan]", aliases: &["jungle pocket ssr", "pocket speed"],
-        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 3, rb: 5, sp_bonus: 1, power: 90.0, zero_bond: false,
-        gold_skill: "Rising Dragon", tier: "SS (Jan)", pull_verdict: "BACKLINER (Skip if saving Pasa)",
-        note: "Upcoming Jan 2027! Strongest backliner Speed card.",
+        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 2, rb: 10, sp_bonus: 1, power: 90.0, zero_bond: false,
+        gold_skill: "Rising Pulse", tier: "SS (Jan)", pull_verdict: "BACKLINER (Skip if saving Pasa)",
+        note: "Upcoming Jan 2027! Strongest backliner Speed card (10% RB, +3 Spd bonded, +1 Pow/+1 SP).",
     },
     CardDef {
         id: "sweep_sr", name: "Sweep Tosho", aliases: &["sweep", "tosho sr"],
-        card_type: CardType::Speed, rarity: Rarity::SR, hl: 2, rb: 5, sp_bonus: 0, power: 75.0, zero_bond: false,
+        card_type: CardType::Speed, rarity: Rarity::SR, hl: 0, rb: 5, sp_bonus: 1, power: 75.0, zero_bond: false,
         gold_skill: "—", tier: "F2P S", pull_verdict: "Top Budget SR",
-        note: "Top F2P Speed stat stick (beats 0–1LB stat SSRs).",
+        note: "Top F2P Speed stat stick (30% FB, 10% TE, 40% Mood, 50 SPrio, +1 SP at MLB).",
     },
     CardDef {
         id: "shinko_sr", name: "Shinko Windy", aliases: &["shinko", "windy sr"],
-        card_type: CardType::Speed, rarity: Rarity::SR, hl: 2, rb: 10, sp_bonus: 0, power: 76.0, zero_bond: false,
+        card_type: CardType::Speed, rarity: Rarity::SR, hl: 0, rb: 10, sp_bonus: 0, power: 76.0, zero_bond: false,
         gold_skill: "—", tier: "F2P S", pull_verdict: "Top Budget SR",
-        note: "Beats 1LB Kitasan! 10% RB budget monster.",
+        note: "Beats 0–1LB Kitasan! 37.5% eff FB, 10% RB, +1 Spd Bonus at MLB.",
     },
     CardDef {
         id: "pocket_sr", name: "Jungle Pocket", aliases: &["pocket sr"],
-        card_type: CardType::Speed, rarity: Rarity::SR, hl: 2, rb: 5, sp_bonus: 0, power: 72.0, zero_bond: false,
+        card_type: CardType::Speed, rarity: Rarity::SR, hl: 2, rb: 5, sp_bonus: 1, power: 72.0, zero_bond: false,
         gold_skill: "—", tier: "F2P A", pull_verdict: "Budget End SR",
-        note: "Budget Straightaway Spurt hint source!",
+        note: "Budget Straightaway Spurt hint source (37.5% eff FB, +1 Pow/+1 SP).",
     },
     CardDef {
         id: "katsuragi", name: "Katsuragi Ace (Free)", aliases: &["katsuragi ace"],
-        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 68.0, zero_bond: false,
+        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 1, rb: 5, sp_bonus: 1, power: 68.0, zero_bond: false,
         gold_skill: "Unyielding", tier: "Welfare B", pull_verdict: "FREE GM Event",
-        note: "Free GM event welfare; Front/Med filler.",
+        note: "Free GM event welfare (2LB+ unique: +2 Spd when bonded); Front/Med filler.",
     },
     CardDef {
         id: "finemo", name: "Fine Motion", aliases: &["fine motion", "finemo"],
-        card_type: CardType::Wit, rarity: Rarity::SSR, hl: 2, rb: 10, sp_bonus: 0, power: 88.0, zero_bond: false,
+        card_type: CardType::Wit, rarity: Rarity::SSR, hl: 0, rb: 10, sp_bonus: 0, power: 88.0, zero_bond: false,
         gold_skill: "Speed Star", tier: "S", pull_verdict: "Core #2 Wit",
-        note: "Universal #2 Wit (10% TE, 10% RB).",
+        note: "Universal #2 Wit (15% TE, 37.5% eff FB, 10% RB at MLB).",
     },
     CardDef {
         id: "mr_cb", name: "Mr. C.B.", aliases: &["mr cb", "mr. c.b."],
-        card_type: CardType::Wit, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 86.0, zero_bond: false,
+        card_type: CardType::Wit, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 1, power: 86.0, zero_bond: false,
         gold_skill: "Encroaching Shadow", tier: "S", pull_verdict: "End Closer Queen",
-        note: "End Closer queen (Encroaching Shadow / Straightaway Spurt).",
+        note: "End Closer queen (Encroaching Shadow / Straightaway Spurt); +1 Spd/+2 Wit/+1 SP bonded.",
     },
     CardDef {
         id: "oguri_wit", name: "Oguri Cap", aliases: &["oguri wit"],
         card_type: CardType::Wit, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 84.0, zero_bond: false,
         gold_skill: "Unstoppable", tier: "S", pull_verdict: "Pace/Med Option",
-        note: "Pace/Med Wit; +5 initial bond to all.",
+        note: "Pace/Med Wit; +5 initial bond to all deck cards (35% FB, 10% TE, +1 Spd/+2 Wit).",
     },
     CardDef {
         id: "sirius_wit", name: "Sirius Symboli", aliases: &["sirius wit"],
-        card_type: CardType::Wit, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 82.0, zero_bond: false,
+        card_type: CardType::Wit, rarity: Rarity::SSR, hl: 1, rb: 10, sp_bonus: 0, power: 82.0, zero_bond: false,
         gold_skill: "From the Brink", tier: "S", pull_verdict: "Late/Med Option",
-        note: "Late/Med Wit; From the Brink.",
+        note: "Late/Med Wit; From the Brink, 60% Mood, 10% RB, ramping FB (+3%..+15%).",
     },
     CardDef {
         id: "bourbon_wit", name: "Mihono Bourbon [Jan]", aliases: &["bourbon wit", "mihono bourbon ssr"],
-        card_type: CardType::Wit, rarity: Rarity::SSR, hl: 3, rb: 5, sp_bonus: 0, power: 92.0, zero_bond: false,
-        gold_skill: "Taking the Lead / GW Gold", tier: "SS (Jan)", pull_verdict: "FRONT MUST-PULL (Jan 2027)",
-        note: "Upcoming Jan 2027! Front Must-Pull (Gold Groundwork + FR Savvy).",
+        card_type: CardType::Wit, rarity: Rarity::SSR, hl: 2, rb: 0, sp_bonus: 0, power: 92.0, zero_bond: false,
+        gold_skill: "Solid Preparation", tier: "SS (Jan)", pull_verdict: "FRONT MUST-PULL (Jan 2027)",
+        note: "Upcoming Jan 2027! Front Must-Pull (Solid Preparation / Groundwork + 15% TE, +1 Spd/+2 Wit).",
     },
     CardDef {
         id: "daiwa_wit_sr", name: "Daiwa Scarlet", aliases: &["daiwa wit sr"],
         card_type: CardType::Wit, rarity: Rarity::SR, hl: 2, rb: 5, sp_bonus: 0, power: 74.0, zero_bond: false,
         gold_skill: "—", tier: "F2P S", pull_verdict: "Top Budget Wit",
-        note: "Top F2P Wit stat stick.",
+        note: "Top F2P Wit stat stick (40 init bond, 55% Mood, 50 SPrio).",
     },
     CardDef {
         id: "marvelous_wit_sr", name: "Marvelous Sunday", aliases: &["marvelous wit sr"],
-        card_type: CardType::Wit, rarity: Rarity::SR, hl: 2, rb: 5, sp_bonus: 0, power: 73.0, zero_bond: false,
+        card_type: CardType::Wit, rarity: Rarity::SR, hl: 2, rb: 10, sp_bonus: 0, power: 73.0, zero_bond: false,
         gold_skill: "—", tier: "F2P A", pull_verdict: "Budget Wit",
-        note: "Strong generic F2P Wit.",
+        note: "Strong generic F2P Wit (10% RB, 55% Mood, HL2).",
     },
     CardDef {
         id: "fuku_wit_sr", name: "Matikanefukukitaru", aliases: &["fuku wit sr"],
-        card_type: CardType::Wit, rarity: Rarity::SR, hl: 1, rb: 5, sp_bonus: 0, power: 70.0, zero_bond: false,
+        card_type: CardType::Wit, rarity: Rarity::SR, hl: 2, rb: 0, sp_bonus: 0, power: 70.0, zero_bond: false,
         gold_skill: "—", tier: "F2P A", pull_verdict: "Budget Wit",
-        note: "Good hints & energy.",
+        note: "Good hints & energy (40 init bond, 32% eff FB, 50% Mood, HL2).",
     },
     CardDef {
         id: "creek", name: "Super Creek", aliases: &["super creek", "creek"],
-        card_type: CardType::Stamina, rarity: Rarity::SSR, hl: 0, rb: 5, sp_bonus: 0, power: 88.0, zero_bond: false,
+        card_type: CardType::Stamina, rarity: Rarity::SSR, hl: 0, rb: 10, sp_bonus: 0, power: 88.0, zero_bond: false,
         gold_skill: "Swinging Maestro", tier: "SS", pull_verdict: "Universal Stam",
-        note: "Universal Stamina; Swinging Maestro.",
+        note: "Universal Stamina; Swinging Maestro. 0 init bond at 0–2LB; 15/30 at 3LB/MLB!",
     },
     CardDef {
         id: "mcqueen_stam", name: "Mejiro McQueen [Dec 27]", aliases: &["mcqueen stam", "mejiro mcqueen ssr"],
-        card_type: CardType::Stamina, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 92.0, zero_bond: false,
-        gold_skill: "Cooldown", tier: "SS (Dec 27)", pull_verdict: "BORROW #1 LONG (Dec 27)",
-        note: "#1 Long Stamina borrow for CM24 Kyoto 3200m!",
+        card_type: CardType::Stamina, rarity: Rarity::SSR, hl: 1, rb: 5, sp_bonus: 1, power: 92.0, zero_bond: false,
+        gold_skill: "Light-Footed as a Hare", tier: "SS (Dec 27)", pull_verdict: "BORROW #1 LONG (Dec 27)",
+        note: "#1 Long Stamina borrow for CM24 Kyoto 3200m! +3 Stam bonded, 80 SPrio, 35% FB.",
     },
     CardDef {
         id: "palmer_stam", name: "Mejiro Palmer", aliases: &["palmer stam"],
-        card_type: CardType::Stamina, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 80.0, zero_bond: false,
+        card_type: CardType::Stamina, rarity: Rarity::SSR, hl: 2, rb: 0, sp_bonus: 1, power: 80.0, zero_bond: false,
         gold_skill: "Taking the Lead", tier: "S", pull_verdict: "Front Stam",
-        note: "Front Runner; Taking the Lead.",
+        note: "Front Runner; Taking the Lead (15% TE, 80 SPrio, +1 SP Bonus, 0% RB).",
     },
     CardDef {
         id: "kris_stam", name: "Symboli Kris S", aliases: &["kris s stam"],
-        card_type: CardType::Stamina, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 82.0, zero_bond: false,
+        card_type: CardType::Stamina, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 1, power: 82.0, zero_bond: false,
         gold_skill: "No Stopping Me / Claw", tier: "S", pull_verdict: "Long Late",
-        note: "Long Late; No Stopping Me / Claw Forward.",
+        note: "Long Late; No Stopping Me / Claw Forward (+2 Guts bonded, +1 SP Bonus).",
     },
     CardDef {
         id: "cafe_stam_sr", name: "Manhattan Cafe", aliases: &["cafe sr"],
-        card_type: CardType::Stamina, rarity: Rarity::SR, hl: 2, rb: 5, sp_bonus: 0, power: 73.0, zero_bond: false,
+        card_type: CardType::Stamina, rarity: Rarity::SR, hl: 2, rb: 10, sp_bonus: 0, power: 73.0, zero_bond: false,
         gold_skill: "—", tier: "F2P A", pull_verdict: "Best F2P Stam",
-        note: "Best F2P Long Stamina card.",
+        note: "Best F2P Long Stamina card (80 eff SPrio, 10% RB, +1 Stam Bonus).",
     },
     CardDef {
         id: "mayano_stam_sr", name: "Mayano Top Gun", aliases: &["mayano sr"],
-        card_type: CardType::Stamina, rarity: Rarity::SR, hl: 1, rb: 5, sp_bonus: 0, power: 71.0, zero_bond: false,
+        card_type: CardType::Stamina, rarity: Rarity::SR, hl: 0, rb: 5, sp_bonus: 1, power: 71.0, zero_bond: true,
         gold_skill: "—", tier: "F2P A", pull_verdict: "Budget Stam",
-        note: "Strong SR training output.",
+        note: "High output (37.5% eff FB, 10% TE, +1 SP) but 0 init bond!",
     },
     CardDef {
         id: "haru", name: "Haru Urara (FP Shop)", aliases: &["haru urara", "haru guts"],
-        card_type: CardType::Guts, rarity: Rarity::SSR, hl: 0, rb: 10, sp_bonus: 3, power: 90.0, zero_bond: true,
+        card_type: CardType::Guts, rarity: Rarity::SSR, hl: 0, rb: 10, sp_bonus: 1, power: 90.0, zero_bond: true,
         gold_skill: "Indomitable", tier: "SS (FREE)", pull_verdict: "FREE FP SHOP MLB",
-        note: "FREE FP Shop! 10% RB, +3 SP Bonus, huge TE. 0 init bond — force early Blue!",
+        note: "FREE FP Shop! 10% RB, +1 SP Bonus, 15% TE, 32% eff FB, 30% Mood. 0 init bond — force early Blue!",
     },
     CardDef {
         id: "kris_guts", name: "Symboli Kris S (Free)", aliases: &["kris guts", "unyielding resolve"],
-        card_type: CardType::Guts, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 1, power: 82.0, zero_bond: false,
+        card_type: CardType::Guts, rarity: Rarity::SSR, hl: 2, rb: 0, sp_bonus: 1, power: 82.0, zero_bond: false,
         gold_skill: "Burning Soul", tier: "S (FREE)", pull_verdict: "FREE 2nd Anni MLB",
-        note: "FREE 2nd Anni MLB! +2 Guts / +1 SP, Burning Soul.",
+        note: "FREE 2nd Anni MLB! +2 Guts bonded (2LB+ unique) / +1 SP, 10% TE, 65 SPrio, 0% RB.",
     },
     CardDef {
         id: "ks_miracle", name: "K.S. Miracle", aliases: &["ks miracle", "k.s. miracle"],
         card_type: CardType::Guts, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 85.0, zero_bond: false,
         gold_skill: "Head-On", tier: "S", pull_verdict: "Pace Guts",
-        note: "Pace Chaser Guts; Head-On.",
+        note: "Pace Chaser Guts; Head-On (+2 Pow bonded, +1 Guts, 50% Mood).",
     },
     CardDef {
         id: "yaeno_guts", name: "Yaeno Muteki", aliases: &["yaeno"],
-        card_type: CardType::Guts, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 84.0, zero_bond: false,
+        card_type: CardType::Guts, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 1, power: 84.0, zero_bond: false,
         gold_skill: "Playtime's Over!", tier: "S", pull_verdict: "Front/Pace Guts",
-        note: "Front/Pace mid-race Guts.",
+        note: "Front/Pace mid-race Guts (+3 Guts bonded, +1 SP, 10% TE, 0 SPrio roamer).",
     },
     CardDef {
         id: "ines_guts", name: "Ines Fujin", aliases: &["ines guts"],
-        card_type: CardType::Guts, rarity: Rarity::SSR, hl: 1, rb: 5, sp_bonus: 0, power: 82.0, zero_bond: false,
+        card_type: CardType::Guts, rarity: Rarity::SSR, hl: 3, rb: 5, sp_bonus: 0, power: 82.0, zero_bond: false,
         gold_skill: "Top Gear", tier: "S", pull_verdict: "Front Stat Stick",
-        note: "Front stat-stick Guts.",
+        note: "Front stat-stick Guts (15% TE, 80 SPrio, +1 Spd Bonus, HL3).",
     },
     CardDef {
         id: "ticket_guts", name: "Winning Ticket", aliases: &["winning ticket", "ticket guts"],
-        card_type: CardType::Guts, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 82.0, zero_bond: false,
+        card_type: CardType::Guts, rarity: Rarity::SSR, hl: 3, rb: 10, sp_bonus: 0, power: 82.0, zero_bond: false,
         gold_skill: "On Your Left!", tier: "S", pull_verdict: "Late Guts",
-        note: "Late Surger Guts.",
+        note: "Late Surger Guts (32% eff FB, 10% RB, 40% Mood, HL3).",
     },
     CardDef {
         id: "gold_city", name: "Gold City [Feb]", aliases: &["gold city guts", "high voltage"],
-        card_type: CardType::Guts, rarity: Rarity::SSR, hl: 3, rb: 10, sp_bonus: 0, power: 92.0, zero_bond: false,
+        card_type: CardType::Guts, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 92.0, zero_bond: false,
         gold_skill: "High Voltage", tier: "SS (Feb)", pull_verdict: "BORROW / MILE MUST (Feb 2027)",
-        note: "Upcoming Feb 2027! Mile High Voltage (#1–5 accel).",
+        note: "Upcoming Feb 2027! Mile High Voltage (#1–5 accel), +3 Guts bonded, +1 Pow.",
     },
     CardDef {
         id: "air_groove_sr", name: "Air Groove", aliases: &["air groove sr"],
-        card_type: CardType::Guts, rarity: Rarity::SR, hl: 2, rb: 5, sp_bonus: 0, power: 75.0, zero_bond: false,
+        card_type: CardType::Guts, rarity: Rarity::SR, hl: 2, rb: 10, sp_bonus: 0, power: 75.0, zero_bond: false,
         gold_skill: "—", tier: "F2P S", pull_verdict: "Best Budget Guts",
-        note: "10% TE, 5% RB, Groundwork/Up-Tempo — great Haru alt!",
+        note: "10% TE, 10% RB, 45% Mood, 60 SPrio — great budget Guts!",
     },
     CardDef {
         id: "oguri_guts_sr", name: "Oguri Cap", aliases: &["oguri guts sr"],
-        card_type: CardType::Guts, rarity: Rarity::SR, hl: 1, rb: 5, sp_bonus: 0, power: 74.0, zero_bond: false,
+        card_type: CardType::Guts, rarity: Rarity::SR, hl: 2, rb: 10, sp_bonus: 0, power: 74.0, zero_bond: false,
         gold_skill: "—", tier: "F2P A", pull_verdict: "Budget Guts",
-        note: "+1 Spd / +1 Pow bonus budget Guts.",
+        note: "+1 Spd / +1 Pow Bonus, 30% FB, 10% RB budget Guts.",
     },
     CardDef {
         id: "ruby_pow", name: "Daiichi Ruby", aliases: &["daiichi ruby power", "ruby ssr"],
-        card_type: CardType::Power, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 84.0, zero_bond: false,
+        card_type: CardType::Power, rarity: Rarity::SSR, hl: 0, rb: 0, sp_bonus: 1, power: 84.0, zero_bond: false,
         gold_skill: "Lightning Surge", tier: "S", pull_verdict: "Sprint/Mile Niche",
-        note: "Sprint/Mile Lightning Surge.",
+        note: "Sprint/Mile Lightning Surge (+2 Pow bonded, +1 SP Bonus, 80 SPrio, 0% RB).",
     },
     CardDef {
         id: "el_pow", name: "El Condor Pasa", aliases: &["el condor power"],
-        card_type: CardType::Power, rarity: Rarity::SSR, hl: 2, rb: 10, sp_bonus: 0, power: 81.0, zero_bond: false,
+        card_type: CardType::Power, rarity: Rarity::SSR, hl: 0, rb: 10, sp_bonus: 0, power: 81.0, zero_bond: false,
         gold_skill: "Killer Tunes", tier: "S", pull_verdict: "10% RB Power",
-        note: "10% RB, Killer Tunes. (Save 300+ pulls for Apr 2027 Pasa Speed!)",
+        note: "10% RB, 80 eff SPrio, 32% eff FB, Killer Tunes. (Save 300+ pulls for Apr 2027 Pasa Speed!)",
     },
     CardDef {
         id: "nature_pow", name: "Nice Nature [Dec 27]", aliases: &["nice nature power", "nature ssr"],
-        card_type: CardType::Power, rarity: Rarity::SSR, hl: 3, rb: 5, sp_bonus: 0, power: 85.0, zero_bond: false,
-        gold_skill: "Slipstream Gold", tier: "Parent SS", pull_verdict: "BORROW / PARENT (Dec 27)",
-        note: "Parent loop god! +3 Pow, Nimble Nav / Tail Held High / Slipstream.",
+        card_type: CardType::Power, rarity: Rarity::SSR, hl: 3, rb: 5, sp_bonus: 1, power: 85.0, zero_bond: false,
+        gold_skill: "Perfect Spot!", tier: "Parent SS", pull_verdict: "BORROW / PARENT (Dec 27)",
+        note: "Parent loop god! +3 Pow bonded, +1 Stam/+1 SP, HL3 Nimble Nav / Tail Held High / Slipstream.",
     },
     CardDef {
         id: "pasa_spd", name: "El Condor Pasa Speed [Apr 27]", aliases: &["pasa speed", "l'arc pasa"],
-        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 4, rb: 10, sp_bonus: 1, power: 99.0, zero_bond: false,
+        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 3, rb: 5, sp_bonus: 2, power: 99.0, zero_bond: false,
         gold_skill: "Project L'Arc Meta", tier: "FUTURE SS+", pull_verdict: "SAVE 300+ PULLS (Apr 2027!)",
-        note: "Every account's #1 future target! Lasts ~1 year (4 scenarios / ~18 PvP events).",
+        note: "Every account's #1 future target! +1 all stats/SP bonded, +1 Spd/+1 SP, HL3. Lasts ~1 year!",
     },
 ];
 
