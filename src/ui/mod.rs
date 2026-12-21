@@ -6,21 +6,23 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Color32, ColorImage, CornerRadius, FontId, Pos2, Rect, RichText, Stroke, StrokeKind, TextureHandle, TextureOptions, Vec2};
 
 use crate::core::{
-    all_cards, analyze_tree, apply_turn_choice, auto_build_deck, calc_parent_odds, deck_telemetry,
-    discounted_sp, eff_stat, evaluate_turn, find_card, get_phase, get_target, get_uma,
-    grade_run_checkpoint, lb_label, race_reward, sort_slots_hint_pruning, white_spark_loop_odds,
-    white_spark_proc_2_aprils, RiskTag, TreeStatus,
+    all_cards, analyze_tree, appearance_probs, apply_turn_choice, auto_build_deck,
+    calc_parent_odds, deck_telemetry, discounted_sp, eff_stat, effective_card_lb,
+    eval_card_single_lb, evaluate_card_gm, evaluate_turn, find_card, get_phase, get_target,
+    get_uma, grade_run_checkpoint, lb_label, race_reward, simulate_deck_gm, simulate_training_gain,
+    sort_slots_hint_pruning, white_spark_loop_odds, white_spark_proc_2_aprils, PresentCard,
+    RiskTag, TrainingSimInput, TreeStatus,
 };
 use crate::data::{
-    CardType, CustomCard, FragColor, FragType, Rarity, Shard, EVENTS, EVT_GAIN_BY_LVL,
-    HINT_DISCOUNTS, HINT_FREQ_BY_LVL, PHASES, STAMINA_MATRIX, STAT_NAMES, STAT_SHORT, TARGETS,
-    TE_BY_LVL, UG_TRAPS, UMAS, UNIQUE_INHERITS, EN_RED_BY_LVL,
+    card_lb_stats, CardType, CustomCard, FragColor, FragType, Rarity, Shard, EN_RED_BY_LVL,
+    EVENTS, EVT_GAIN_BY_LVL, GM_BASE_TRAINING, HINT_DISCOUNTS, HINT_FREQ_BY_LVL, PHASES,
+    STAMINA_MATRIX, STAT_NAMES, STAT_SHORT, TARGETS, TE_BY_LVL, UG_TRAPS, UMAS, UNIQUE_INHERITS,
 };
 use crate::platform::{self, WindowInfo};
-use crate::state::{AppProfile, RectNorm, RoiSet, SavedParent, SkillPlanItem, WhiteSparkEntry};
+use crate::state::{ActiveWisdom, AppProfile, RectNorm, RoiSet, SavedParent, SkillPlanItem, WhiteSparkEntry};
 use crate::vision::{
     classify_shard_bar, crop_bgra_upscaled, detect_energy_pct, load_image_file, match_card,
-    match_event, match_skills, match_uma, parse_fail_pct, parse_lv_to_lb, parse_mood,
+    match_event, match_skills, match_uma, parse_fail_pct, parse_lv_to_lb_for_rarity, parse_mood,
     parse_phase_date, parse_sparks, parse_stats_row, parse_train_gain, RgbaFrame, ScanMode,
     ScanSummary,
 };
@@ -160,7 +162,7 @@ fn run_scan_pipeline(
         ScanMode::Card => {
             let txt = ocr_rect(frame, &rois.card_title, ocr, 2);
             if let Some((card, conf)) = match_card(&txt, cards) {
-                let lb = parse_lv_to_lb(&txt);
+                let lb = parse_lv_to_lb_for_rarity(&txt, card.rarity);
                 sum.card_match = Some((card, conf, lb));
             }
             sum.raw_debug = vec![("Card".into(), txt)];
@@ -229,6 +231,19 @@ pub struct CoachApp {
     cc_hl: u8,
     cc_rb: u8,
     cc_sp: u8,
+    cc_fb: u8,
+    cc_te: u8,
+    cc_me: u8,
+    cc_sprio: u8,
+    cc_ib: u8,
+
+    // Exact training simulator & comparator
+    sim_fac: usize,
+    sim_present: [bool; 6],
+    sim_bonded: [bool; 6],
+    cmp_owned_only: bool,
+    cmp_at_mlb: bool,
+    cmp_type: Option<CardType>,
 
     uma_search: String,
     event_cat: String,
@@ -274,6 +289,17 @@ impl CoachApp {
             cc_hl: 2,
             cc_rb: 5,
             cc_sp: 0,
+            cc_fb: 25,
+            cc_te: 5,
+            cc_me: 20,
+            cc_sprio: 35,
+            cc_ib: 20,
+            sim_fac: 0,
+            sim_present: [true, true, false, false, false, false],
+            sim_bonded: [true; 6],
+            cmp_owned_only: false,
+            cmp_at_mlb: false,
+            cmp_type: None,
             uma_search: String::new(),
             event_cat: "All".into(),
             event_search: String::new(),
@@ -605,11 +631,27 @@ impl CoachApp {
                 // Compact Status
                 let run = &self.profile.run;
                 let te = TE_BY_LVL[run.lvl_red.min(5) as usize] + TE_BY_LVL[run.lvl_blue.min(5) as usize] + TE_BY_LVL[run.lvl_yellow.min(5) as usize];
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(format!("En: {}%", run.energy));
                     ui.label(format!("Mood: {}", run.mood));
                     ui.label(format!("R/B/Y: {}/{}/{} (+{}% TE)", run.lvl_red, run.lvl_blue, run.lvl_yellow, te));
                 });
+                if run.active_wisdom != ActiveWisdom::None {
+                    let (wtxt, wcol) = match run.active_wisdom {
+                        ActiveWisdom::Red => ("ACTIVE: RED Lv6", color_red(dark)),
+                        ActiveWisdom::Blue => ("ACTIVE: BLUE 2×", color_blue(dark)),
+                        ActiveWisdom::Yellow => ("ACTIVE: YELLOW ALL-RB", color_yellow(dark)),
+                        ActiveWisdom::None => ("", color_blue(dark)),
+                    };
+                    egui::Frame::NONE
+                        .fill(wcol.gamma_multiply(0.18))
+                        .stroke(Stroke::new(1.0_f32, wcol))
+                        .corner_radius(CornerRadius::same(4))
+                        .inner_margin(4.0)
+                        .show(ui, |ui| {
+                            ui.label(RichText::new(wtxt).strong().size(11.5).color(wcol));
+                        });
+                }
                 ui.separator();
 
                 // Quick Gamble Box
@@ -743,9 +785,16 @@ impl CoachApp {
                         self.profile.run.lvl_red = (self.profile.run.lvl_red + 1).min(5);
                         self.profile.run.energy = (self.profile.run.energy + 50).min(100);
                         self.profile.run.mood = "Great".into();
+                        self.profile.run.active_wisdom = ActiveWisdom::Red;
                     }
-                    FragColor::B => self.profile.run.lvl_blue = (self.profile.run.lvl_blue + 1).min(5),
-                    FragColor::Y => self.profile.run.lvl_yellow = (self.profile.run.lvl_yellow + 1).min(5),
+                    FragColor::B => {
+                        self.profile.run.lvl_blue = (self.profile.run.lvl_blue + 1).min(5);
+                        self.profile.run.active_wisdom = ActiveWisdom::Blue;
+                    }
+                    FragColor::Y => {
+                        self.profile.run.lvl_yellow = (self.profile.run.lvl_yellow + 1).min(5);
+                        self.profile.run.active_wisdom = ActiveWisdom::Yellow;
+                    }
                 }
                 self.profile.run.bursts += 1;
                 self.profile.run.frags.clear();
@@ -821,15 +870,34 @@ impl CoachApp {
                     ui.checkbox(&mut self.profile.run.godolphin_cleanse, "Cleanse Ready");
                     ui.checkbox(&mut self.profile.run.neg_status, "Neg Status");
                     ui.checkbox(&mut self.profile.run.obj_next, "Forced Obj Next");
+                    ui.checkbox(&mut self.profile.run.practice_perfect, "Practice Perfect");
+                    ui.checkbox(&mut self.profile.run.practice_poor, "Practice Poor");
+                });
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new("Facility Lvs:").strong().size(11.5));
+                    for i in 0..5 {
+                        ui.label(RichText::new(STAT_SHORT[i]).size(11.5));
+                        ui.add(egui::DragValue::new(&mut self.profile.run.facility_lvls[i]).range(1..=5).prefix("Lv"));
+                    }
                 });
             });
 
             // Right: Three Goddesses & Insight Tree
             cols[1].group(|ui| {
                 let g_sum = self.profile.run.lvl_red + self.profile.run.lvl_blue + self.profile.run.lvl_yellow;
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("Three Goddesses & Insight Tree").strong().size(14.5));
                     ui.label(RichText::new(format!("Sum {g_sum}/15{}", if g_sum >= 12 { " ★" } else { "" })).strong().color(if g_sum >= 12 { color_green(dark) } else { color_blue(dark) }));
+                    ui.separator();
+                    ui.label(RichText::new("Active:").size(11.5));
+                    egui::ComboBox::from_id_salt("active_wis_cb")
+                        .width(105.0)
+                        .selected_text(self.profile.run.active_wisdom.label())
+                        .show_ui(ui, |ui| {
+                            for aw in [ActiveWisdom::None, ActiveWisdom::Red, ActiveWisdom::Blue, ActiveWisdom::Yellow] {
+                                ui.selectable_value(&mut self.profile.run.active_wisdom, aw, aw.label());
+                            }
+                        });
                 });
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Red:").color(color_red(dark)).strong());
@@ -988,6 +1056,132 @@ impl CoachApp {
                 ui.checkbox(&mut self.profile.run.infirmary_on, "Infirmary");
             });
         });
+
+        ui.add_space(6.0);
+        // Exact Datamined Training Gain Calculator
+        ui.collapsing(RichText::new("Exact Training Gain Calculator (Datamined Formula)").strong(), |ui| {
+            let phase = get_phase(&self.profile.run.phase_id);
+            let tree = analyze_tree(&self.profile.run.frags);
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Facility:");
+                for i in 0..5 {
+                    if ui.selectable_label(self.sim_fac == i, STAT_NAMES[i]).clicked() {
+                        self.sim_fac = i;
+                    }
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Deck Cards on Facility:").strong().size(12.0));
+                for slot in 0..6 {
+                    let id = &self.profile.deck[slot];
+                    let cname = find_card(&self.profile, id).map(|c| c.name).unwrap_or_else(|| id.clone());
+                    let lb = effective_card_lb(&self.profile, id, slot == 5);
+                    let role = if slot == 5 { "B6" } else { "S" };
+                    ui.group(|ui| {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut self.sim_present[slot], format!("{role}{}: {} ({})", slot + 1, cname, lb_label(lb)));
+                            if self.sim_present[slot] {
+                                ui.checkbox(&mut self.sim_bonded[slot], "≥80");
+                            }
+                        });
+                    });
+                }
+            });
+
+            // Build PresentCard list & passive Fragment/Crystal bonuses for selected facility
+            let mut present = Vec::new();
+            for slot in 0..6 {
+                if !self.sim_present[slot] {
+                    continue;
+                }
+                if let Some(c) = find_card(&self.profile, &self.profile.deck[slot]) {
+                    let lb = effective_card_lb(&self.profile, &c.id, slot == 5);
+                    let (stats, _, unique) = card_lb_stats(&c, lb);
+                    present.push(PresentCard {
+                        card_type: c.card_type,
+                        stats,
+                        unique,
+                        is_bonded: self.sim_bonded[slot],
+                        pure_passion: self.profile.run.pure_passion,
+                    });
+                }
+            }
+            let base_row = &GM_BASE_TRAINING[self.sim_fac][0];
+            let mut passive_bonus = [0u32; 6];
+            for s in 0..5 {
+                if base_row[s] > 0 {
+                    passive_bonus[s] = tree.passive_stat;
+                }
+            }
+            passive_bonus[5] = tree.passive_sp;
+
+            let sim_res = simulate_training_gain(&TrainingSimInput {
+                facility_idx: self.sim_fac,
+                facility_lvl: self.profile.run.facility_lvls[self.sim_fac],
+                is_summer: phase.is_summer,
+                active_wisdom: self.profile.run.active_wisdom,
+                mood: self.profile.run.mood.clone(),
+                growth: self.profile.growth,
+                current_stats: self.profile.run.stats,
+                pre_energy: self.profile.run.energy,
+                lvl_red: self.profile.run.lvl_red,
+                lvl_blue: self.profile.run.lvl_blue,
+                lvl_yellow: self.profile.run.lvl_yellow,
+                passive_bonus,
+                ramonu_spd_skills: self.profile.run.ramonu_skills,
+                practice_perfect: self.profile.run.practice_perfect,
+                practice_poor: self.profile.run.practice_poor,
+                present,
+            });
+
+            let fmt_vec = |arr: &[u32; 6]| -> String {
+                let mut parts = Vec::new();
+                for s in 0..5 {
+                    if arr[s] > 0 {
+                        parts.push(format!("+{} {}", arr[s], STAT_SHORT[s]));
+                    }
+                }
+                if arr[5] > 0 {
+                    parts.push(format!("+{} SP", arr[5]));
+                }
+                if parts.is_empty() { "0".into() } else { parts.join(" / ") }
+            };
+
+            let cap_flags: Vec<&str> = (0..5).filter(|&s| sim_res.hit_100_cap[s]).map(|s| STAT_SHORT[s]).collect();
+            let total_stat_sum: u32 = (0..5).map(|s| sim_res.total_gains[s]).sum();
+            ui.separator();
+            ui.label(RichText::new(format!(
+                "Lv{} • Mults: FB ×{:.3} • TE +{:.0}% • Mood ×{:.3} • GM Insight TE +{}% • Rainbows: {}",
+                sim_res.eff_lvl, sim_res.fb_mult, sim_res.te_pct, sim_res.mood_mult, sim_res.goddess_te_pct, sim_res.rainbow_count
+            )).size(11.5).weak());
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(format!("Pure Gain: {}", fmt_vec(&sim_res.pure_gains))).strong());
+                if !cap_flags.is_empty() {
+                    ui.label(RichText::new(format!("⚠ 100 CAP HIT ({})!", cap_flags.join(", "))).strong().color(color_red(dark)));
+                }
+            });
+            ui.label(RichText::new(format!("GM Red Bonus (+N): {}", fmt_vec(&sim_res.red_bonus_gains))).color(color_red(dark)));
+            if self.profile.run.active_wisdom == ActiveWisdom::Blue && sim_res.blue_extra_sp > 0 {
+                ui.label(RichText::new(format!("Blue Wisdom Extra (2× Frag): +{} SP & ~+{} hint stats", sim_res.blue_extra_sp, sim_res.blue_extra_stat_est)).color(color_blue(dark)));
+            }
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(format!(
+                    "Total Effective (post-1200 halved): {} (Σ {} stats) • Energy: {:+} • Est. Fail: {}%",
+                    fmt_vec(&sim_res.total_gains), total_stat_sum, sim_res.energy_delta, sim_res.est_fail_pct
+                )).strong().color(color_green(dark)));
+                if ui.button(RichText::new("Apply to Turn Row").strong().color(color_blue(dark))).clicked() {
+                    let row = &mut self.profile.run.facilities[self.sim_fac];
+                    row.on = true;
+                    row.gain = total_stat_sum;
+                    row.sp = sim_res.total_gains[5] + sim_res.blue_extra_sp;
+                    row.fail_pct = sim_res.est_fail_pct;
+                    row.cards = self.sim_present.iter().filter(|&&b| b).count() as u8;
+                    row.rainbow = sim_res.rainbow_count > 0;
+                    row.prog = sim_res.has_group;
+                    self.toast(format!("Applied exact {} sim to turn row!", STAT_NAMES[self.sim_fac]));
+                }
+            });
+        });
     }
 
     fn render_tab_cards(&mut self, ui: &mut egui::Ui, dark: bool) {
@@ -1054,13 +1248,21 @@ impl CoachApp {
                 ui.label(RichText::new(format!("RB: {}%  •  SWBC Red SP: +{}  •  SP Bonus: +{}  •  Ramonu: {} spd skills", tel.total_rb, tel.swbc_red_sp, tel.total_sp_bonus, tel.ramonu_target)).strong());
                 ui.separator();
                 for i in 0..6 {
-                    let cur_name = find_card(&self.profile, &self.profile.deck[i]).map(|c| format!("{} (HL{} {}%)", c.name, c.hl, c.rb)).unwrap_or_else(|| self.profile.deck[i].clone());
+                    let cur_name = find_card(&self.profile, &self.profile.deck[i])
+                        .map(|c| {
+                            let lb = effective_card_lb(&self.profile, &c.id, i == 5);
+                            let (st, _, _) = card_lb_stats(&c, lb);
+                            format!("{} ({} • HL{} {}%)", c.name, lb_label(lb), st.hint_lv, st.race_bonus)
+                        })
+                        .unwrap_or_else(|| self.profile.deck[i].clone());
                     let role = if i == 5 { "BORROW #6".to_string() } else { format!("SLOT #{}", i + 1) };
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(role).strong().color(if i == 5 { color_green(dark) } else if i == 0 { color_blue(dark) } else { ui.visuals().text_color() }));
-                        egui::ComboBox::from_id_salt(("slot_cb", i)).width(260.0).selected_text(cur_name).show_ui(ui, |ui| {
+                        egui::ComboBox::from_id_salt(("slot_cb", i)).width(275.0).selected_text(cur_name).show_ui(ui, |ui| {
                             for c in &catalog {
-                                ui.selectable_value(&mut self.profile.deck[i], c.id.clone(), format!("{} ({:?} • HL{})", c.name, c.card_type, c.hl));
+                                let lb = effective_card_lb(&self.profile, &c.id, i == 5);
+                                let (st, _, _) = card_lb_stats(c, lb);
+                                ui.selectable_value(&mut self.profile.deck[i], c.id.clone(), format!("{} ({} • HL{})", c.name, c.card_type.as_str(), st.hint_lv));
                             }
                         });
                     });
@@ -1092,12 +1294,20 @@ impl CoachApp {
                         ui.add(egui::DragValue::new(&mut self.cc_rb).range(0..=20).suffix("% RB"));
                         ui.add(egui::DragValue::new(&mut self.cc_sp).range(0..=4).prefix("SP+"));
                     });
+                    ui.horizontal_wrapped(|ui| {
+                        ui.add(egui::DragValue::new(&mut self.cc_fb).range(0..=60).prefix("FB ").suffix("%"));
+                        ui.add(egui::DragValue::new(&mut self.cc_te).range(0..=30).prefix("TE ").suffix("%"));
+                        ui.add(egui::DragValue::new(&mut self.cc_me).range(0..=80).prefix("Mood ").suffix("%"));
+                        ui.add(egui::DragValue::new(&mut self.cc_sprio).range(0..=150).prefix("SPrio "));
+                        ui.add(egui::DragValue::new(&mut self.cc_ib).range(0..=60).prefix("Bond "));
+                    });
                     if ui.button("Save Custom Card").clicked() && !self.cc_name.trim().is_empty() {
                         let id = format!("cust_{}", self.profile.custom_cards.len() + 1);
                         self.profile.custom_cards.push(CustomCard {
                             id: id.clone(), name: self.cc_name.trim().into(), card_type: self.cc_type,
                             rarity: self.cc_rarity, hl: self.cc_hl, rb: self.cc_rb, sp_bonus: self.cc_sp,
-                            power: 78.0, note: "Custom card".into(),
+                            power: 78.0, fb: self.cc_fb, te: self.cc_te, mood_eff: self.cc_me,
+                            sprio: self.cc_sprio, init_bond: self.cc_ib, note: "Custom card".into(),
                         });
                         self.profile.owned.insert(id, self.cc_lb);
                         self.cc_name.clear();
@@ -1115,6 +1325,108 @@ impl CoachApp {
         });
 
         ui.add_space(6.0);
+        // Projected Career Stats & Rainbow Odds (Exact Math)
+        let proj = simulate_deck_gm(&self.profile);
+        let tgt = get_target(&self.profile.target_id);
+        ui.group(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Projected Career Stats & Rainbow Odds (Exact Math)").strong().size(14.0));
+                ui.label(RichText::new(format!("Deck GM Score: {:.0}", proj.total_deck_score)).strong().color(color_green(dark)));
+                ui.separator();
+                ui.label(format!("Est. Rests: {:.1} (Net En: {:+.0})", proj.est_rests, proj.net_energy));
+            });
+            ui.horizontal_wrapped(|ui| {
+                for i in 0..5 {
+                    let raw = proj.projected_raw[i];
+                    let eff = proj.projected_eff[i];
+                    let d = raw as i32 - tgt.stats[i] as i32;
+                    let col = if d >= 0 { color_green(dark) } else if d >= -150 { color_yellow(dark) } else { color_red(dark) };
+                    let eff_str = if raw > 1200 { format!(" (eff {eff})") } else { String::new() };
+                    ui.label(RichText::new(format!("{}: {raw}{eff_str}", STAT_SHORT[i])).strong().color(col));
+                    ui.label(RichText::new(format!("/{}{}", tgt.stats[i], if i < 4 { "  |" } else { "" })).size(11.0).weak());
+                }
+                ui.label(RichText::new(format!("  •  SP: ~{}", proj.projected_raw[5])).strong().color(color_blue(dark)));
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Rainbow Odds (Bonded):").strong().size(11.5));
+                for i in 0..5 {
+                    if proj.rainbow_1plus_pct[i] > 0.1 {
+                        ui.label(format!("{}: 1+ {:.1}% / 2+ {:.1}%", STAT_SHORT[i], proj.rainbow_1plus_pct[i], proj.rainbow_2plus_pct[i]));
+                    }
+                }
+            });
+        });
+
+        ui.add_space(6.0);
+        // Support Card Efficiency Comparator (Exact Per-LB EV)
+        let active_deck_pairs: Vec<(crate::data::CardInfo, u8)> = self.profile.deck
+            .iter()
+            .enumerate()
+            .filter_map(|(i, id)| find_card(&self.profile, id).map(|c| (c, effective_card_lb(&self.profile, id, i == 5))))
+            .collect();
+
+        ui.group(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Support Card Efficiency Comparator (Exact Per-LB EV)").strong().size(14.0));
+                ui.checkbox(&mut self.cmp_owned_only, "Owned Only");
+                ui.checkbox(&mut self.cmp_at_mlb, "Force MLB");
+                if ui.selectable_label(self.cmp_type.is_none(), "All").clicked() { self.cmp_type = None; }
+                for ct in CardType::ALL {
+                    if ui.selectable_label(self.cmp_type == Some(ct), ct.as_str()).clicked() { self.cmp_type = Some(ct); }
+                }
+            });
+
+            let mut evals: Vec<_> = catalog
+                .iter()
+                .filter(|c| {
+                    if let Some(ft) = self.cmp_type {
+                        if c.card_type != ft { return false; }
+                    }
+                    if self.cmp_owned_only && !self.profile.owned.contains_key(&c.id) {
+                        return false;
+                    }
+                    true
+                })
+                .map(|c| {
+                    let lb = if self.cmp_at_mlb {
+                        4
+                    } else if let Some(&own_lb) = self.profile.owned.get(&c.id) {
+                        own_lb.min(4)
+                    } else {
+                        4
+                    };
+                    evaluate_card_gm(&self.profile, c, lb, &active_deck_pairs)
+                })
+                .collect();
+            evals.sort_by(|a, b| b.total_score.partial_cmp(&a.total_score).unwrap_or(std::cmp::Ordering::Equal));
+
+            egui::ScrollArea::horizontal().id_salt("cmp_scroll").show(ui, |ui| {
+                egui::Grid::new("cmp_grid").striped(true).num_columns(10).spacing([9.0, 4.0]).show(ui, |ui| {
+                    for h in ["#", "Card", "LB", "GM Score", "Spec%", "Eff FB", "Eff TE", "Bond T", "Δ Stats / SP", "0LB → MLB"] {
+                        ui.label(RichText::new(h).strong().size(11.5));
+                    }
+                    ui.end_row();
+                    for (idx, r) in evals.iter().take(25).enumerate() {
+                        ui.label(format!("#{}", idx + 1));
+                        ui.label(RichText::new(format!("{} ({})", r.card_name, r.card_type.as_str())).strong());
+                        ui.label(lb_label(r.lb));
+                        ui.label(RichText::new(format!("{:.0}", r.total_score)).strong().color(if idx < 6 { color_green(dark) } else { ui.visuals().text_color() }));
+                        ui.label(format!("{:.1}%", r.spec_pct));
+                        ui.label(format!("{:.1}%", r.eff_fb_pct));
+                        ui.label(format!("{:.0}%", r.eff_te_pct));
+                        ui.label(format!("{:.1}", r.turns_to_bond));
+                        ui.label(RichText::new(format!(
+                            "{:.0}/{:.0}/{:.0}/{:.0}/{:.0} +{:.0}SP",
+                            r.marginal_stats[0], r.marginal_stats[1], r.marginal_stats[2], r.marginal_stats[3], r.marginal_stats[4], r.marginal_stats[5]
+                        )).size(11.0).weak());
+                        ui.label(RichText::new(format!("{:.0} → {:.0}", r.lb_scores[0], r.lb_scores[4])).size(11.0).color(color_blue(dark)));
+                        ui.end_row();
+                    }
+                });
+            });
+        });
+
+        ui.add_space(6.0);
         ui.group(|ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(format!("My Support Card Inventory ({} owned)", self.profile.owned.len())).strong().size(14.0));
@@ -1125,8 +1437,8 @@ impl CoachApp {
                 }
             });
             let q = self.card_search.to_lowercase();
-            egui::Grid::new("card_cat_grid").striped(true).num_columns(8).spacing([8.0, 4.0]).show(ui, |ui| {
-                for h in ["Own", "Card", "Type", "LB", "HL", "RB", "SP+", "Note / Pull"] {
+            egui::Grid::new("card_cat_grid").striped(true).num_columns(10).spacing([8.0, 4.0]).show(ui, |ui| {
+                for h in ["Own", "Card", "Type", "LB", "HL", "RB", "SP+", "Spec%", "Score", "Note / Pull"] {
                     ui.label(RichText::new(h).strong().size(11.5));
                 }
                 ui.end_row();
@@ -1138,6 +1450,10 @@ impl CoachApp {
                         if owned { self.profile.owned.insert(c.id.clone(), if c.rarity == Rarity::SR { 4 } else { 0 }); }
                         else { self.profile.owned.remove(&c.id); }
                     }
+                    let disp_lb = self.profile.owned.get(&c.id).copied().unwrap_or(4).min(4);
+                    let (st, _, _) = card_lb_stats(c, disp_lb);
+                    let (p_spec, _, _) = appearance_probs(c.card_type, &st, false);
+                    let ev_score = eval_card_single_lb(&self.profile, c, disp_lb, &active_deck_pairs).total_score;
                     ui.label(RichText::new(&c.name).strong());
                     ui.label(format!("{} {}", c.card_type.as_str(), c.rarity.as_str()));
                     if let Some(lb) = self.profile.owned.get_mut(&c.id) {
@@ -1147,9 +1463,11 @@ impl CoachApp {
                     } else {
                         ui.label(RichText::new("—").weak());
                     }
-                    ui.label(format!("HL{}", c.hl));
-                    ui.label(format!("{}%", c.rb));
-                    ui.label(format!("+{}", c.sp_bonus));
+                    ui.label(format!("HL{}", st.hint_lv));
+                    ui.label(format!("{}%", st.race_bonus));
+                    ui.label(format!("+{}", st.stat_bonus[5] + st.bonded_stat_bonus[5]));
+                    ui.label(format!("{:.1}%", p_spec * 100.0));
+                    ui.label(RichText::new(format!("{:.0}", ev_score)).strong().color(color_blue(dark)));
                     ui.label(RichText::new(format!("[{}] {}", c.tier, c.note)).size(11.5).weak());
                     ui.end_row();
                 }

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use strsim::jaro_winkler;
 
-use crate::data::{CardInfo, EventDef, FragColor, SkillDef, UmaDef, EVENTS, SKILLS, UMAS};
+use crate::data::{CardInfo, EventDef, FragColor, Rarity, SkillDef, UmaDef, EVENTS, SKILLS, UMAS};
 use crate::state::RectNorm;
 
 #[derive(Debug, Clone)]
@@ -340,22 +340,39 @@ pub fn parse_phase_date(text: &str) -> Option<&'static str> {
     None
 }
 
-pub fn parse_lv_to_lb(text: &str) -> Option<u8> {
+pub fn parse_lv_to_lb_for_rarity(text: &str, rarity: Rarity) -> Option<u8> {
     let low = text.to_lowercase();
     if let Some(pos) = low.find("lv") {
         let rest = &low[pos + 2..];
-        let digits: String = rest.chars().skip_while(|c| !c.is_ascii_digit()).take_while(|c| c.is_ascii_digit()).collect();
+        let digits: String = rest
+            .chars()
+            .skip_while(|c| !c.is_ascii_digit())
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
         if let Ok(lv) = digits.parse::<u8>() {
-            return Some(match lv {
-                48..=50 => 4,
-                43..=47 => 3,
-                38..=42 => 2,
-                33..=37 => 1,
-                _ => 0,
+            return Some(match rarity {
+                Rarity::SSR => match lv {
+                    48..=50 => 4,
+                    43..=47 => 3,
+                    38..=42 => 2,
+                    33..=37 => 1,
+                    _ => 0,
+                },
+                Rarity::SR => match lv {
+                    43..=45 => 4,
+                    38..=42 => 3,
+                    33..=37 => 2,
+                    28..=32 => 1,
+                    _ => 0,
+                },
             });
         }
     }
     None
+}
+
+pub fn parse_lv_to_lb(text: &str) -> Option<u8> {
+    parse_lv_to_lb_for_rarity(text, Rarity::SSR)
 }
 
 pub fn match_event(text: &str) -> Option<(&'static EventDef, f64)> {
