@@ -1,10 +1,14 @@
+pub mod sim;
+pub use sim::*;
+
 use std::collections::BTreeMap;
 
 use crate::data::{
-    CardInfo, CardType, FragColor, FragType, PhaseDef, Rarity, Shard, Style, TargetDef, UmaDef,
-    CARDS, EN_RED_BY_LVL, GM_CAPS, HINT_DISCOUNTS, PHASES, STAT_NAMES, STAT_SHORT, TARGETS, UMAS,
+    card_lb_stats, CardInfo, CardType, FragColor, FragType, PhaseDef, Rarity, Shard, Style,
+    TargetDef, UmaDef, CARDS, EN_RED_BY_LVL, GM_BASE_ENERGY, GM_CAPS, HINT_DISCOUNTS, PHASES,
+    STAT_NAMES, STAT_SHORT, TARGETS, UMAS,
 };
-use crate::state::AppProfile;
+use crate::state::{ActiveWisdom, AppProfile};
 
 pub fn eff_stat(raw: u32) -> u32 {
     if raw > 1200 {
@@ -28,6 +32,20 @@ pub fn lb_label(lb: u8) -> String {
         "MLB".to_string()
     } else {
         format!("{lb}LB")
+    }
+}
+
+pub fn effective_card_lb(profile: &AppProfile, id: &str, is_borrow: bool) -> u8 {
+    if is_borrow {
+        return 4;
+    }
+    if let Some(&lb) = profile.owned.get(id) {
+        return lb.min(4);
+    }
+    if let Some(c) = find_card(profile, id) {
+        if c.rarity == Rarity::SR { 4 } else { 0 }
+    } else {
+        0
     }
 }
 
@@ -222,21 +240,26 @@ pub fn deck_telemetry(profile: &AppProfile) -> DeckTelemetry {
     let mut warnings = Vec::new();
     let cards: Vec<Option<CardInfo>> = profile.deck.iter().map(|id| find_card(profile, id)).collect();
 
+    let mut highest_hl_non_group: Option<(usize, u8, String)> = None;
+
     for (idx, maybe_c) in cards.iter().enumerate() {
         if let Some(c) = maybe_c {
-            total_rb += c.rb as u32;
-            total_sp_bonus += c.sp_bonus as u32;
+            let lb = effective_card_lb(profile, &c.id, idx == 5);
+            let (s, _, _) = card_lb_stats(c, lb);
+            total_rb += s.race_bonus as u32;
+            total_sp_bonus += (s.stat_bonus[5] + s.bonded_stat_bonus[5]) as u32;
             if c.card_type == CardType::Wit {
                 wit_count += 1;
             }
-            if c.zero_bond {
-                warnings.push(format!("{} has 0 initial bond — force early Blue bursts & hints!", c.name));
+            if s.init_bond == 0 {
+                warnings.push(format!("{} ({}) has 0 initial bond — force early Blue bursts & hints!", c.name, lb_label(lb)));
             }
-            if idx < 5 && c.rarity == Rarity::SSR && c.card_type != CardType::Group {
-                if let Some(&lb) = profile.owned.get(&c.id) {
-                    if lb <= 1 {
-                        warnings.push(format!("{} (Slot #{}) is only {}. Good MLB SRs usually beat 0–1LB stat SSRs!", c.name, idx + 1, lb_label(lb)));
-                    }
+            if idx < 5 && c.rarity == Rarity::SSR && c.card_type != CardType::Group && lb <= 1 {
+                warnings.push(format!("{} (Slot #{}) is only {}. Good MLB SRs usually beat 0–1LB stat SSRs!", c.name, idx + 1, lb_label(lb)));
+            }
+            if idx < 5 && c.card_type != CardType::Group && s.hint_lv >= 4 {
+                if highest_hl_non_group.as_ref().map(|(_, h, _)| s.hint_lv > *h).unwrap_or(true) {
+                    highest_hl_non_group = Some((idx, s.hint_lv, c.name.clone()));
                 }
             }
         }
@@ -244,9 +267,9 @@ pub fn deck_telemetry(profile: &AppProfile) -> DeckTelemetry {
     if wit_count > 2 {
         warnings.push(format!("Running {wit_count} Wit cards — >2 Wit cards is generally not recommended in GM."));
     }
-    if let Some(ram_pos) = profile.deck.iter().position(|id| id == "ramonu") {
-        if ram_pos > 0 && ram_pos < 5 {
-            warnings.push("Mejiro Ramonu (HL4) is not in Slot #1! Click Re-Sort HL4→0 for Blue Wisdom hint pruning.".to_string());
+    if let Some((pos, hl, name)) = highest_hl_non_group {
+        if pos > 0 {
+            warnings.push(format!("{name} (HL{hl}) is in Slot #{} instead of Slot #1! Click Re-Sort HL4→0 for Blue Wisdom hint pruning.", pos + 1));
         }
     }
 
@@ -274,15 +297,25 @@ pub fn sort_slots_hint_pruning(profile: &AppProfile, five: &[String]) -> [String
             rest.push(id.clone());
         }
     }
+    let score_cache: BTreeMap<String, f32> = rest
+        .iter()
+        .filter_map(|id| {
+            let c = find_card(profile, id)?;
+            let lb = effective_card_lb(profile, id, false);
+            Some((id.clone(), eval_card_single_lb(profile, &c, lb, &[]).total_score))
+        })
+        .collect();
     rest.sort_by(|a, b| {
-        let ca = find_card(profile, a);
-        let cb = find_card(profile, b);
-        let ha = ca.as_ref().map(|c| c.hl).unwrap_or(0);
-        let hb = cb.as_ref().map(|c| c.hl).unwrap_or(0);
+        let ha = find_card(profile, a)
+            .map(|c| card_lb_stats(&c, effective_card_lb(profile, a, false)).0.hint_lv)
+            .unwrap_or(0);
+        let hb = find_card(profile, b)
+            .map(|c| card_lb_stats(&c, effective_card_lb(profile, b, false)).0.hint_lv)
+            .unwrap_or(0);
         hb.cmp(&ha).then_with(|| {
-            let pa = ca.as_ref().map(|c| c.power).unwrap_or(0.0);
-            let pb = cb.as_ref().map(|c| c.power).unwrap_or(0.0);
-            pb.partial_cmp(&pa).unwrap_or(std::cmp::Ordering::Equal)
+            let sa = score_cache.get(a).copied().unwrap_or(0.0);
+            let sb = score_cache.get(b).copied().unwrap_or(0.0);
+            sb.partial_cmp(&sa).unwrap_or(std::cmp::Ordering::Equal)
         })
     });
     let mut out = Vec::with_capacity(5);
@@ -311,94 +344,190 @@ pub fn auto_build_deck(profile: &AppProfile) -> ([String; 6], String) {
     let tgt = get_target(&profile.target_id);
     let is_long = tgt.dist == "Long";
     let is_sprint_mile = tgt.dist == "Sprint" || tgt.dist == "Mile";
-    let owned_ids: Vec<String> = profile.owned.keys().filter(|id| find_card(profile, id).is_some()).cloned().collect();
+    let owned_ids: Vec<String> = profile
+        .owned
+        .keys()
+        .filter(|id| find_card(profile, id).is_some())
+        .cloned()
+        .collect();
 
+    // Pick best borrow card using exact MLB EV (+ GM mandatory Progenitors / distance meta rules)
     let borrow = if !owned_ids.iter().any(|x| x == "prog") {
-        "prog"
-    } else if !owned_ids.iter().any(|x| x == "ramonu") || profile.owned.get("ramonu").copied().unwrap_or(0) <= 1 {
-        "ramonu"
-    } else if is_long && !owned_ids.iter().any(|x| x == "mcqueen_stam") {
-        "mcqueen_stam"
-    } else if !owned_ids.iter().any(|x| x == "kitasan") || profile.owned.get("kitasan").copied().unwrap_or(0) <= 1 {
-        "kitasan"
-    } else if tgt.id == "cm25" {
-        "gold_city"
-    } else if profile.style == Style::Front && !owned_ids.iter().any(|x| x == "bourbon_wit") {
-        "bourbon_wit"
+        "prog".to_string()
     } else {
-        "finemo"
-    }
-    .to_string();
+        let borrow_candidates = [
+            "ramonu",
+            "mcqueen_stam",
+            "kitasan",
+            "gold_city",
+            "bourbon_wit",
+            "finemo",
+            "creek",
+            "tachyon_spd",
+            "maruzensky_spd",
+        ];
+        let max_spd = if is_sprint_mile { 3u8 } else { 2u8 };
+        // Pre-score owned cards once (without teammate context) to seed borrow evaluation
+        let mut owned_scored: Vec<(String, CardInfo, u8, f32)> = owned_ids
+            .iter()
+            .filter_map(|id| {
+                let c = find_card(profile, id)?;
+                let lb = effective_card_lb(profile, id, false);
+                let sc = eval_card_single_lb(profile, &c, lb, &[]).total_score;
+                Some((id.clone(), c, lb, sc))
+            })
+            .collect();
+        owned_scored.sort_by(|a, b| b.3.partial_cmp(&a.3).unwrap_or(std::cmp::Ordering::Equal));
 
-    let score = |id: &str| -> f32 {
-        let Some(c) = find_card(profile, id) else { return 0.0; };
-        let lb = profile.owned.get(id).copied().unwrap_or(0) as f32;
-        if c.card_type == CardType::Group {
-            return 1000.0 + lb * 5.0;
+        let mut best_b = "ramonu".to_string();
+        let mut best_b_score = f32::NEG_INFINITY;
+        for bid in borrow_candidates {
+            // Skip borrowing a card already owned at MLB (or LB3+ for core stat SSRs)
+            if let Some(&own_lb) = profile.owned.get(bid) {
+                if own_lb >= 4 {
+                    continue;
+                }
+            }
+            let Some(bc) = find_card(profile, bid) else { continue; };
+            let mut spd_cnt = if bc.card_type == CardType::Speed { 1u8 } else { 0u8 };
+            let mut wit_cnt = if bc.card_type == CardType::Wit { 1u8 } else { 0u8 };
+            let mut cand_fixed: Vec<(CardInfo, u8)> = Vec::with_capacity(4);
+            for (oid, oc, olb, _) in &owned_scored {
+                if cand_fixed.len() >= 4 {
+                    break;
+                }
+                if oid == bid {
+                    continue;
+                }
+                if oc.card_type == CardType::Speed && spd_cnt >= max_spd {
+                    continue;
+                }
+                if oc.card_type == CardType::Wit && wit_cnt >= 2 {
+                    continue;
+                }
+                if oc.card_type == CardType::Speed {
+                    spd_cnt += 1;
+                }
+                if oc.card_type == CardType::Wit {
+                    wit_cnt += 1;
+                }
+                cand_fixed.push((oc.clone(), *olb));
+            }
+            let mut sc = eval_card_single_lb(profile, &bc, 4, &cand_fixed).total_score;
+            // Scenario / distance / style meta weights for key missing borrows
+            if bid == "ramonu" && profile.owned.get("ramonu").copied().unwrap_or(0) <= 2 {
+                sc += 220.0;
+            }
+            if bid == "mcqueen_stam" && is_long {
+                sc += 200.0;
+            }
+            if bid == "gold_city" && tgt.id == "cm25" {
+                sc += 180.0;
+            }
+            if bid == "bourbon_wit" && profile.style == Style::Front {
+                sc += 140.0;
+            }
+            if bid == "kitasan" && profile.owned.get("kitasan").copied().unwrap_or(0) <= 1 {
+                sc += 110.0;
+            }
+            if sc > best_b_score {
+                best_b_score = sc;
+                best_b = bid.to_string();
+            }
         }
-        let mut eff = c.power;
-        if c.rarity == Rarity::SSR {
-            eff -= (4.0 - lb) * 6.5;
-        }
-        if c.rarity == Rarity::SR && lb >= 4.0 {
-            eff += 6.0;
-        }
-        if is_long && c.card_type == CardType::Stamina {
-            eff += 20.0;
-        }
-        if is_sprint_mile && c.card_type == CardType::Guts {
-            eff += 8.0;
-        }
-        if profile.growth[4] >= 20 && c.card_type == CardType::Wit && c.id != "ramonu" {
-            eff -= 6.0;
-        }
-        eff
+        best_b
     };
 
-    let mut pool: Vec<String> = owned_ids.into_iter().filter(|id| id != &borrow).collect();
-    pool.sort_by(|a, b| score(b).partial_cmp(&score(a)).unwrap_or(std::cmp::Ordering::Equal));
-
     let mut picked = Vec::new();
+    let mut fixed_pairs: Vec<(CardInfo, u8)> = Vec::new();
     let mut counts: BTreeMap<CardType, u8> = BTreeMap::new();
     if let Some(bc) = find_card(profile, &borrow) {
         *counts.entry(bc.card_type).or_insert(0) += 1;
+        fixed_pairs.push((bc, 4));
     }
-    if pool.iter().any(|x| x == "prog") && borrow != "prog" {
-        picked.push("prog".to_string());
-        *counts.entry(CardType::Group).or_insert(0) += 1;
+    if owned_ids.iter().any(|x| x == "prog") && borrow != "prog" {
+        if let Some(pc) = find_card(profile, "prog") {
+            let lb = effective_card_lb(profile, "prog", false);
+            picked.push("prog".to_string());
+            fixed_pairs.push((pc, lb));
+            *counts.entry(CardType::Group).or_insert(0) += 1;
+        }
     }
-    for id in &pool {
+
+    let max_spd = if is_sprint_mile { 3u8 } else { 2u8 };
+    let need_stam = is_long && counts.get(&CardType::Stamina).copied().unwrap_or(0) == 0;
+
+    // Greedy exact-EV selection against already-picked deck members
+    let mut remaining: Vec<String> = owned_ids
+        .into_iter()
+        .filter(|id| id != &borrow && !picked.contains(id))
+        .collect();
+
+    while picked.len() < 5 && !remaining.is_empty() {
+        let enforce_stam_now = need_stam
+            && counts.get(&CardType::Stamina).copied().unwrap_or(0) == 0
+            && remaining.iter().any(|id| {
+                find_card(profile, id).map(|c| c.card_type == CardType::Stamina).unwrap_or(false)
+            });
+
+        let mut best_idx: Option<usize> = None;
+        let mut best_score = f32::NEG_INFINITY;
+
+        for (ri, id) in remaining.iter().enumerate() {
+            let Some(c) = find_card(profile, id) else { continue; };
+            if c.card_type == CardType::Group {
+                continue;
+            }
+            if c.card_type == CardType::Wit && counts.get(&CardType::Wit).copied().unwrap_or(0) >= 2 {
+                continue;
+            }
+            if c.card_type == CardType::Speed && counts.get(&CardType::Speed).copied().unwrap_or(0) >= max_spd {
+                continue;
+            }
+            if c.card_type == CardType::Stamina && !is_long && counts.get(&CardType::Stamina).copied().unwrap_or(0) >= 1 {
+                continue;
+            }
+            if enforce_stam_now && picked.len() == 4 && c.card_type != CardType::Stamina {
+                continue;
+            }
+            let lb = effective_card_lb(profile, id, false);
+            let mut sc = eval_card_single_lb(profile, &c, lb, &fixed_pairs).total_score;
+            if is_long && c.card_type == CardType::Stamina {
+                sc += 65.0;
+            }
+            if is_sprint_mile && c.card_type == CardType::Guts {
+                sc += 35.0;
+            }
+            if profile.growth[4] >= 20 && c.card_type == CardType::Wit && c.id != "ramonu" {
+                sc -= 45.0;
+            }
+            if sc > best_score {
+                best_score = sc;
+                best_idx = Some(ri);
+            }
+        }
+
+        if let Some(bi) = best_idx {
+            let id = remaining.remove(bi);
+            if let Some(c) = find_card(profile, &id) {
+                let lb = effective_card_lb(profile, &id, false);
+                *counts.entry(c.card_type).or_insert(0) += 1;
+                fixed_pairs.push((c, lb));
+                picked.push(id);
+            }
+        } else {
+            break;
+        }
+    }
+
+    // Relax constraints if still under 5 slots
+    for id in remaining {
         if picked.len() >= 5 {
             break;
         }
-        if picked.contains(id) {
-            continue;
-        }
-        let Some(c) = find_card(profile, id) else { continue; };
-        if c.card_type == CardType::Group {
-            continue;
-        }
-        if c.card_type == CardType::Wit && counts.get(&CardType::Wit).copied().unwrap_or(0) >= 2 {
-            continue;
-        }
-        if c.card_type == CardType::Speed && counts.get(&CardType::Speed).copied().unwrap_or(0) >= 2 {
-            continue;
-        }
-        if c.card_type == CardType::Stamina && !is_long && counts.get(&CardType::Stamina).copied().unwrap_or(0) >= 1 {
-            continue;
-        }
-        picked.push(id.clone());
-        *counts.entry(c.card_type).or_insert(0) += 1;
-    }
-    for id in &pool {
-        if picked.len() >= 5 {
-            break;
-        }
-        if !picked.contains(id) {
-            if let Some(c) = find_card(profile, id) {
-                if c.card_type != CardType::Group {
-                    picked.push(id.clone());
-                }
+        if let Some(c) = find_card(profile, &id) {
+            if c.card_type != CardType::Group && !picked.contains(&id) {
+                picked.push(id);
             }
         }
     }
@@ -411,7 +540,14 @@ pub fn auto_build_deck(profile: &AppProfile) -> ([String; 6], String) {
         }
     }
     let ordered5 = sort_slots_hint_pruning(profile, &picked);
-    let deck = [ordered5[0].clone(), ordered5[1].clone(), ordered5[2].clone(), ordered5[3].clone(), ordered5[4].clone(), borrow.clone()];
+    let deck = [
+        ordered5[0].clone(),
+        ordered5[1].clone(),
+        ordered5[2].clone(),
+        ordered5[3].clone(),
+        ordered5[4].clone(),
+        borrow.clone(),
+    ];
     (deck, borrow)
 }
 
@@ -670,7 +806,8 @@ pub fn evaluate_turn(profile: &AppProfile) -> TurnEvaluation {
         alerts.push("Energy <45%: Check Break-Even Fail % vs Wit, Outing, or ×2 Rest before gambling.".into());
     }
 
-    let fail_base_cost = match phase.stage { "jr" => 72.0, "cl" => 88.0, _ => 96.0 };
+    let fail_stage_mult = match phase.stage { "jr" => 0.85_f32, "cl" => 1.0_f32, _ => 1.12_f32 };
+    let red_disc = EN_RED_BY_LVL[run.lvl_red.min(5) as usize] as f32 / 100.0;
     let mut raw_rows: Vec<(TurnEvalRow, f32, f32)> = Vec::new();
 
     for i in 0..5 {
@@ -678,6 +815,20 @@ pub fn evaluate_turn(profile: &AppProfile) -> TurnEvaluation {
         if !o.on {
             continue;
         }
+        let eff_lvl: u8 = if run.active_wisdom == ActiveWisdom::Red {
+            6
+        } else if phase.is_summer {
+            5
+        } else {
+            run.facility_lvls[i].clamp(1, 5)
+        };
+        let base_en = GM_BASE_ENERGY[i][(eff_lvl - 1) as usize];
+        let real_en_cost = if i == 4 {
+            0.0_f32
+        } else {
+            ((-base_en) as f32 * (1.0 - red_disc)).ceil()
+        };
+
         let fail_p = (o.fail_pct.min(99) as f32) / 100.0;
         let w = stat_weight(i);
         let stat_ev = o.gain as f32 * (w * 0.72 + avg_w * 0.28);
@@ -690,17 +841,39 @@ pub fn evaluate_turn(profile: &AppProfile) -> TurnEvaluation {
         };
         let hint_ev = if o.hint { if phase.stage == "jr" { 11.0 } else { 7.0 } } else { 0.0 };
         let bond_ev = o.cards as f32 * if phase.stage == "jr" { 6.5 } else { 2.0 };
-        let wit_en_ev = if i == 4 { if run.energy < 60 { 18.0 } else { 9.0 } } else if run.energy < 40 { -12.0 } else { 0.0 };
+        let wit_en_ev = if i == 4 {
+            if run.energy < 60 { 18.0 } else { 9.0 }
+        } else {
+            let cost_pen = if run.energy < 40 { real_en_cost * 0.52 } else { real_en_cost * 0.12 };
+            -cost_pen
+        };
+        let wisdom_ev = match run.active_wisdom {
+            ActiveWisdom::Blue => {
+                let non_group = o.cards.saturating_sub(if o.prog { 1 } else { 0 }) as f32;
+                non_group * (14.0 + tree.passive_stat as f32 * 0.35)
+            }
+            ActiveWisdom::Yellow => o.cards as f32 * 10.0,
+            _ => 0.0,
+        };
         let sp_shard_ev = if !phase.no_shards && o.is_sp_frag { o.cnt as f32 * 3.0 } else { 0.0 };
         let (tree_b, tree_note) = sim_tree(o.color, o.cnt);
         let guard_mod = if obj_guard && o.cnt == 1 && len == 4 { 10.0 } else { 0.0 };
 
-        let success = stat_ev + sp_ev + rainbow_ev + prog_ev + hint_ev + bond_ev + wit_en_ev + sp_shard_ev + tree_b + guard_mod;
-        let fail_cost = if i == 4 { fail_base_cost * 0.55 } else { fail_base_cost * (1.0 + fail_p * 0.25) };
+        let success = stat_ev + sp_ev + rainbow_ev + prog_ev + hint_ev + bond_ev + wit_en_ev + wisdom_ev + sp_shard_ev + tree_b + guard_mod;
+        // Tiered failure cost model: Wit has no stat/mood loss; non-Wit blends Normal (~74) & Severe (~155)
+        let fail_cost = if i == 4 {
+            32.0 * fail_stage_mult
+        } else {
+            let severe_prob = ((fail_p - 0.15) / 0.45).clamp(0.0, 1.0);
+            ((1.0 - severe_prob) * 74.0 + severe_prob * 155.0) * fail_stage_mult
+        };
         let net_ev = (1.0 - fail_p) * success - fail_p * fail_cost;
 
         let mut reasons = Vec::new();
         if o.rainbow { reasons.push("Rainbow 2×".to_string()); }
+        if run.active_wisdom == ActiveWisdom::Blue && o.cards > 0 { reasons.push("Blue 2× Frag".into()); }
+        if run.active_wisdom == ActiveWisdom::Yellow && o.cards > 0 { reasons.push("Yellow All-Rb".into()); }
+        if run.active_wisdom == ActiveWisdom::Red { reasons.push("Red Lv6".into()); }
         if o.prog { reasons.push(if !run.outings_unlocked { "Prog unlock!".into() } else if run.pure_passion { "Pure Passion (+3!)".into() } else { "Prog bond/Passion".into() }); }
         if o.hint { reasons.push("Key hint!".into()); }
         if i == 4 && run.energy < 60 { reasons.push("Wit energy save".into()); }
@@ -711,7 +884,7 @@ pub fn evaluate_turn(profile: &AppProfile) -> TurnEvaluation {
         raw_rows.push((
             TurnEvalRow {
                 id: STAT_SHORT[i].to_lowercase(),
-                label: format!("{} Training", STAT_NAMES[i]),
+                label: format!("{} Training (Lv{eff_lvl})", STAT_NAMES[i]),
                 net_ev,
                 is_safe: o.fail_pct <= 5,
                 fail_pct: o.fail_pct,
@@ -766,14 +939,16 @@ pub fn evaluate_turn(profile: &AppProfile) -> TurnEvaluation {
 
     if run.race_on {
         let (tb, tn) = sim_tree(run.race_color, run.race_cnt);
-        let sp_est = race_reward(55, tel.total_rb, false) as f32;
+        let red_active = run.active_wisdom == ActiveWisdom::Red;
+        let sp_est = race_reward(55, tel.total_rb, red_active) as f32;
         let rb_b = if tel.total_rb >= 25 { 20.0 } else { 6.0 };
+        let red_b = if red_active { 14.0 } else { 0.0 };
         let dead_b = if phase.is_red_setup { 12.0 } else { 0.0 };
-        let net = 26.0 + sp_est * 0.45 + rb_b + dead_b + tb - if run.energy < 25 { 10.0 } else { 0.0 };
+        let net = 26.0 + sp_est * 0.45 + rb_b + red_b + dead_b + tb - if run.energy < 25 { 10.0 } else { 0.0 };
         raw_rows.push((
             TurnEvalRow {
                 id: "race".into(), label: "Optional G1 Race".into(), net_ev: net, is_safe: true, fail_pct: 0, break_even_fail: None, tag: RiskTag::Safe, tree_note: tn,
-                reason: format!("Est. ~{sp_est:.0} SP ({}% RB)", tel.total_rb),
+                reason: format!("Est. ~{sp_est:.0} SP ({}% RB{})", tel.total_rb, if red_active { " × 1.35 Red" } else { "" }),
             },
             net, 0.0,
         ));
@@ -815,6 +990,7 @@ pub fn evaluate_turn(profile: &AppProfile) -> TurnEvaluation {
 pub fn apply_turn_choice(profile: &mut AppProfile, choice_id: &str) {
     let phase = get_phase(&profile.run.phase_id);
     let en_red = EN_RED_BY_LVL[profile.run.lvl_red.min(5) as usize] as f32 / 100.0;
+    let red_active = profile.run.active_wisdom == ActiveWisdom::Red;
     let push_frags = |run: &mut crate::state::RunState, color: FragColor, cnt: u8, ft: FragType| {
         if !phase.no_shards && run.frags.len() < 8 {
             let n = if run.frags.len() == 7 { 1 } else { (cnt as usize).min(8 - run.frags.len()) };
@@ -825,12 +1001,25 @@ pub fn apply_turn_choice(profile: &mut AppProfile, choice_id: &str) {
     };
     if let Some(idx) = STAT_SHORT.iter().position(|s| s.eq_ignore_ascii_case(choice_id)) {
         let o = profile.run.facilities[idx].clone();
-        profile.run.stats[idx] = (profile.run.stats[idx] + ((o.gain as f32) * 0.78).round() as u32).min(GM_CAPS[idx] + 50);
-        profile.run.raw_sp += o.sp;
-        if idx == 4 {
-            profile.run.energy = (profile.run.energy + 5).min(100);
+        let eff_lvl: u8 = if red_active {
+            6
+        } else if phase.is_summer {
+            5
         } else {
-            let cost = (22.0 * (1.0 - en_red)).ceil() as u8;
+            profile.run.facility_lvls[idx].clamp(1, 5)
+        };
+        let primary_raw = ((o.gain as f32) * 0.78).round() as u32;
+        profile.run.stats[idx] += apply_stat_over_1200(profile.run.stats[idx], primary_raw, GM_CAPS[idx]);
+        // Apply remaining secondary stat split (approx)
+        let sec_idx = match idx { 0 => 2, 1 => 3, 2 => 1, 3 => 0, _ => 0 };
+        let sec_raw = o.gain.saturating_sub(primary_raw);
+        profile.run.stats[sec_idx] += apply_stat_over_1200(profile.run.stats[sec_idx], sec_raw, GM_CAPS[sec_idx]);
+        profile.run.raw_sp += o.sp;
+        let base_en = GM_BASE_ENERGY[idx][(eff_lvl - 1) as usize];
+        if idx == 4 {
+            profile.run.energy = (profile.run.energy + base_en.max(0) as u8).min(100);
+        } else {
+            let cost = ((-base_en) as f32 * (1.0 - en_red)).ceil() as u8;
             profile.run.energy = profile.run.energy.saturating_sub(cost);
         }
         push_frags(&mut profile.run, o.color, o.cnt, if o.is_sp_frag { FragType::Sp } else { FragType::Stat });
@@ -858,7 +1047,7 @@ pub fn apply_turn_choice(profile: &mut AppProfile, choice_id: &str) {
         push_frags(&mut profile.run, c, n, FragType::Stat);
     } else if choice_id == "race" {
         let rb = deck_telemetry(profile).total_rb;
-        profile.run.raw_sp += race_reward(55, rb, false);
+        profile.run.raw_sp += race_reward(55, rb, red_active);
         profile.run.fans += 12_000;
         profile.run.energy = profile.run.energy.saturating_sub(15);
         let (c, n) = (profile.run.race_color, profile.run.race_cnt);
@@ -867,6 +1056,8 @@ pub fn apply_turn_choice(profile: &mut AppProfile, choice_id: &str) {
         profile.run.neg_status = false;
         profile.run.energy = (profile.run.energy + 20).min(100);
     }
+    // Single-turn Wisdom effect is consumed on any turn action
+    profile.run.active_wisdom = ActiveWisdom::None;
 }
 
 // ---------------- SP Calculator ----------------
