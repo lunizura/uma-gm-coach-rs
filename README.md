@@ -1,6 +1,14 @@
 # Uma GM Coach (Rust Native Windows Overlay)
 
+[![CI](https://github.com/lunizura/uma-gm-coach-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/lunizura/uma-gm-coach-rs/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/lunizura/uma-gm-coach-rs)](https://github.com/lunizura/uma-gm-coach-rs/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 A fast, **100% read-only** native Rust desktop companion & floating overlay for **Umamusume: Pretty Derby Global** (*Grandmasters: Legacies Immortal*, Dec 2026 – Apr 2027 meta).
+
+<p align="center">
+  <img src="docs/showcase.png" alt="Uma GM Coach native Rust Windows overlay UI" width="95%" />
+</p>
 
 - **Zero external installs on Windows:** Uses built-in Win32 GDI capture (`PrintWindow` with `BitBlt` fallback) and Windows 10/11 WinRT `OcrEngine`.
 - **100% read-only & safe:** Only takes window screenshots like your eyes do. Never reads game memory, injects DLLs, or sends mouse/keyboard inputs.
