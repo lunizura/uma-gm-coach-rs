@@ -60,3 +60,14 @@ All owned cards, Limit Breaks, saved parents, active run state, skills, and ROI 
   cargo test --no-default-features
   cargo build --release --target x86_64-pc-windows-gnu
   ```
+
+## Pro Knowledge Base & F2P Guides (`docs/knowledge/`)
+
+See the [**Knowledge Base Index (`docs/knowledge/README.md`)**](docs/knowledge/README.md) for quick navigation and the verified codebase discrepancy backlog:
+
+- [**01 — Umalator Race Mechanics & Simulator Blueprint**](docs/knowledge/01-umalator-race-mechanics.md) — Position Keep, Spot Struggle, Dueling, accel overlap math, exact slope/downhill physics, `Rushed`, `SLB`, `Conserve Power`, `564` dilution, and `dt = 1/15 s` Rust design.
+- [**02 — Skill Scoring, SP Efficiency & Live Shop OCR Spec**](docs/knowledge/02-skill-scoring-and-sp-efficiency.md) — SP-to-Lengths math, Hint/`Fast Learner` discounts, `○` vs `◎` vs Gold efficiency, 2nd-Anni Evos & `DO NOT EVOLVE` traps, Ramonu buying sequence, and OCR + 0/1 knapsack spec.
+- [**03 — Pro GM Macro, Decision Theory & `master.mdb` Sync**](docs/knowledge/03-pro-gm-macro-and-decision-theory.md) — Bellman lookahead vs 1-turn EV, 8-slot Insight Tree manipulation, Energy/Gamble break-even fail%, `SPrio`/`RB` cliffs, `HL4→HL0` Hint Pruning, and `master.mdb` sync architecture.
+- [**04 — Limited Roster & Budget / F2P Playbook**](docs/knowledge/04-limited-roster-and-budget-f2p-playbook.md) — `Progenitors` borrow decision tree, `0–2LB` SSR vs `MLB SR` cliffs, 2LB welfares, 14 accessible CM/LoH Umas + Pink Spark Dirt patching, `564` SR debuffer comps, parent bootstrapping & carat roadmap.
+- [**05 — Upcoming Global Meta Roadmap (CM24–26, LoH & L'Arc)**](docs/knowledge/05-upcoming-global-meta-cm24-loh-larc.md) — CM23 recap, CM24 Aries (Kyoto 3200m), LoH #1/#2 12-runner scoring, CM25/CM26 Mile & Dirt Mile, and Dec 2026 – Apr 2027 banner + Project L'Arc guide.
+
