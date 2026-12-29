@@ -12,7 +12,7 @@ pub fn card_type_to_fac(ct: CardType) -> Option<usize> {
         CardType::Power => Some(2),
         CardType::Guts => Some(3),
         CardType::Wit => Some(4),
-        CardType::Group => None,
+        CardType::Group | CardType::Pal => None,
     }
 }
 
@@ -45,6 +45,9 @@ pub fn appearance_probs(card_type: CardType, s: &CardLbStats, pure_passion: bool
         } else {
             (0.16, 0.16, 0.20)
         };
+    }
+    if card_type == CardType::Pal {
+        return (0.16, 0.16, 0.20);
     }
     let w_spec = (100.0 + s.sprio as f64) * (1.0 + s.unique_sprio as f64 / 100.0);
     let total = 450.0 + w_spec;
@@ -221,7 +224,7 @@ pub fn simulate_training_gain(inp: &TrainingSimInput) -> TrainingSimResult {
     for c in &inp.present {
         if c.card_type == CardType::Group {
             has_group = true;
-        } else {
+        } else if c.card_type != CardType::Pal {
             non_group_count += 1;
         }
         let is_rainbow = (c.card_type == fac_card_type && c.is_bonded)
@@ -421,6 +424,9 @@ fn build_eval_card(
 
 pub fn card_stat_weights_for_target(profile: &AppProfile) -> [f64; 6] {
     let tgt = crate::core::get_target(&profile.target_id);
+    if tgt.id.starts_with("debuff_") {
+        return [0.45, 0.70, 0.45, 0.25, 1.85, 0.85];
+    }
     // [Spd, Stam, Pow, Guts, Wit, SP]
     let mut w = match tgt.dist {
         "Long" => [1.20, 1.35, 0.90, 0.65, 1.00, 0.52],
@@ -582,8 +588,15 @@ pub fn eval_card_single_lb(
         })
         .sum::<f64>();
 
-    let training_days: f64 = if card.card_type == CardType::Group { 51.0 } else { 56.0 };
-    let target_bond = if card.card_type == CardType::Group { 55.0 } else { 75.0 };
+    let training_days: f64 = match card.card_type {
+        CardType::Group => 51.0,
+        CardType::Pal => 52.0,
+        _ => 56.0,
+    };
+    let target_bond = match card.card_type {
+        CardType::Group | CardType::Pal => 55.0,
+        _ => 75.0,
+    };
     let bond_needed = (target_bond - cand.stats.init_bond as f64 - ev.bond as f64 - team_init_bond).max(0.0);
     let days_to_bond = (bond_needed / 10.0).min(training_days);
     let rainbow_days = (training_days - days_to_bond).max(0.0);

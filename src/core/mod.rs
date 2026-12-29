@@ -1,5 +1,11 @@
+pub mod race;
+pub use race::*;
 pub mod sim;
 pub use sim::*;
+
+pub fn is_debuffer_target(target_id: &str) -> bool {
+    target_id.starts_with("debuff_")
+}
 
 use std::collections::BTreeMap;
 
@@ -254,17 +260,31 @@ pub fn deck_telemetry(profile: &AppProfile) -> DeckTelemetry {
             if s.init_bond == 0 {
                 warnings.push(format!("{} ({}) has 0 initial bond — force early Blue bursts & hints!", c.name, lb_label(lb)));
             }
-            if idx < 5 && c.rarity == Rarity::SSR && c.card_type != CardType::Group && lb <= 1 {
+            if idx < 5 && c.rarity == Rarity::SSR && !matches!(c.card_type, CardType::Group | CardType::Pal) && lb <= 1 {
                 warnings.push(format!("{} (Slot #{}) is only {}. Good MLB SRs usually beat 0–1LB stat SSRs!", c.name, idx + 1, lb_label(lb)));
             }
-            if idx < 5 && c.card_type != CardType::Group && s.hint_lv >= 4 {
+            if idx < 5 && !matches!(c.card_type, CardType::Group | CardType::Pal) && s.hint_lv >= 4 {
                 if highest_hl_non_group.as_ref().map(|(_, h, _)| s.hint_lv > *h).unwrap_or(true) {
                     highest_hl_non_group = Some((idx, s.hint_lv, c.name.clone()));
                 }
             }
         }
     }
-    if wit_count > 2 {
+    let is_debuff = is_debuffer_target(&profile.target_id);
+    if is_debuff {
+        let has_card = |cid: &str| profile.deck.iter().any(|x| x == cid);
+        if profile.target_id == "debuff_med" && !has_card("gold_city_spd") {
+            warnings.push("DEBUFF (Med): Missing Gold City (Run(my)way) SSR Speed for Keen Eye + 564 Escapades combo!".into());
+        }
+        if profile.target_id == "debuff_long" && has_card("gold_city_spd") {
+            warnings.push("DEBUFF (Long): Drop Gold City SSR Speed on 3200m Long so 564 Escapades guarantees Dominator!".into());
+        }
+        if !has_card("marvelous_wit_sr") {
+            warnings.push("DEBUFF: Missing Marvelous Sunday SR Wit (Hesitant Front + Pace — covers ~80% of CM winners)!".into());
+        }
+        warnings.push("DEBUFF RULE: DO NOT buy Divine Speed / extra Golds, and DO NOT evolve Dominator!".into());
+    }
+    if wit_count > 2 && !is_debuff {
         warnings.push(format!("Running {wit_count} Wit cards — >2 Wit cards is generally not recommended in GM."));
     }
     if let Some((pos, hl, name)) = highest_hl_non_group {
@@ -340,8 +360,124 @@ pub fn sort_slots_hint_pruning(profile: &AppProfile, five: &[String]) -> [String
     [out[0].clone(), out[1].clone(), out[2].clone(), out[3].clone(), out[4].clone()]
 }
 
+fn card_char_key(id: &str) -> Option<&'static str> {
+    match id {
+        "rudolf_stam_ssr" | "rudolf_stam_sr" => Some("rudolf"),
+        "nature_pow" | "nature_wit_sr" => Some("nice_nature"),
+        "marvelous_spd" | "marvelous_wit_sr" => Some("marvelous"),
+        "gold_city" | "gold_city_spd" => Some("gold_city"),
+        "yaeno_guts" | "yaeno_pow" => Some("yaeno"),
+        "pocket_spd" | "pocket_sr" => Some("pocket"),
+        "fuku_spd" | "fuku_wit_sr" => Some("fuku"),
+        "oguri_wit" | "oguri_guts_sr" => Some("oguri"),
+        "kris_stam" | "kris_guts" => Some("kris_s"),
+        "el_pow" | "pasa_spd" => Some("el_condor"),
+        "seiun_wit_sr" => Some("seiun"),
+        "tachyon_spd" => Some("tachyon"),
+        "mayano_stam_sr" => Some("mayano"),
+        _ => None,
+    }
+}
+
+fn trainee_char_key(trainee_id: &str) -> Option<&'static str> {
+    match trainee_id {
+        "rudolf" => Some("rudolf"),
+        "nice_nature" => Some("nice_nature"),
+        "seiun" => Some("seiun"),
+        "tachyon" => Some("tachyon"),
+        "wed_mayano" => Some("mayano"),
+        _ => None,
+    }
+}
+
+fn has_card_char_conflict(id: &str, borrow: &str, picked: &[String]) -> bool {
+    let Some(k) = card_char_key(id) else {
+        return false;
+    };
+    card_char_key(borrow) == Some(k) || picked.iter().any(|e| card_char_key(e) == Some(k))
+}
+
 pub fn auto_build_deck(profile: &AppProfile) -> ([String; 6], String) {
     let tgt = get_target(&profile.target_id);
+    if is_debuffer_target(tgt.id) {
+        let is_med = tgt.id == "debuff_med";
+        let owns = |id: &str| profile.owned.contains_key(id);
+        let conflicts_trainee = |id: &str| {
+            matches!(
+                (trainee_char_key(&profile.trainee_id), card_char_key(id)),
+                (Some(a), Some(b)) if a == b
+            )
+        };
+        let conflicts_with = |id: &str, picked: &[String], borrow: &str| {
+            conflicts_trainee(id) || has_card_char_conflict(id, borrow, picked)
+        };
+        let borrow = if is_med && !owns("gold_city_spd") {
+            "gold_city_spd".to_string()
+        } else if !owns("prog") {
+            "prog".to_string()
+        } else if !owns("rudolf_stam_ssr") && !conflicts_trainee("rudolf_stam_ssr") {
+            "rudolf_stam_ssr".to_string()
+        } else if !owns("marvelous_wit_sr") {
+            "marvelous_wit_sr".to_string()
+        } else {
+            "ramonu".to_string()
+        };
+        let mut picked: Vec<String> = Vec::new();
+        let mut push_cand = |id: &str| {
+            if picked.len() >= 5 || id == borrow || picked.iter().any(|x| x == id) {
+                return;
+            }
+            if !is_med && id == "gold_city_spd" {
+                return;
+            }
+            if conflicts_with(id, &picked, &borrow) {
+                return;
+            }
+            if owns(id) {
+                picked.push(id.to_string());
+            }
+        };
+        // Prioritize Progenitors, core debuff hint cards, then Wit sticks
+        let priority = [
+            "prog",
+            "marvelous_wit_sr",
+            "rudolf_stam_ssr",
+            "rudolf_stam_sr",
+            "gold_city_spd",
+            "yaeno_pow",
+            "seiun_wit_sr",
+            "nature_wit_sr",
+            "aoi_pal_sr",
+            "air_groove_sr",
+            "rice_stam_ssr",
+            "mr_cb",
+            "ramonu",
+            "finemo",
+            "daiwa_wit_sr",
+        ];
+        for id in priority {
+            push_cand(id);
+        }
+        // Fallback fill from any owned Wit/Stamina/etc. or classic debuff SRs
+        for fb in ["marvelous_wit_sr", "rudolf_stam_sr", "seiun_wit_sr", "aoi_pal_sr", "air_groove_sr", "daiwa_wit_sr"] {
+            if picked.len() >= 5 {
+                break;
+            }
+            if fb != borrow && !conflicts_with(fb, &picked, &borrow) && !picked.iter().any(|x| x == fb) {
+                picked.push(fb.to_string());
+            }
+        }
+        let ordered5 = sort_slots_hint_pruning(profile, &picked);
+        let deck = [
+            ordered5[0].clone(),
+            ordered5[1].clone(),
+            ordered5[2].clone(),
+            ordered5[3].clone(),
+            ordered5[4].clone(),
+            borrow.clone(),
+        ];
+        return (deck, borrow);
+    }
     let is_long = tgt.dist == "Long";
     let is_sprint_mile = tgt.dist == "Sprint" || tgt.dist == "Mile";
     let owned_ids: Vec<String> = profile
@@ -475,7 +611,10 @@ pub fn auto_build_deck(profile: &AppProfile) -> ([String; 6], String) {
 
         for (ri, id) in remaining.iter().enumerate() {
             let Some(c) = find_card(profile, id) else { continue; };
-            if c.card_type == CardType::Group {
+            if matches!(c.card_type, CardType::Group | CardType::Pal) {
+                continue;
+            }
+            if has_card_char_conflict(id, &borrow, &picked) {
                 continue;
             }
             if c.card_type == CardType::Wit && counts.get(&CardType::Wit).copied().unwrap_or(0) >= 2 {
@@ -526,7 +665,10 @@ pub fn auto_build_deck(profile: &AppProfile) -> ([String; 6], String) {
             break;
         }
         if let Some(c) = find_card(profile, &id) {
-            if c.card_type != CardType::Group && !picked.contains(&id) {
+            if !matches!(c.card_type, CardType::Group | CardType::Pal)
+                && !picked.contains(&id)
+                && !has_card_char_conflict(&id, &borrow, &picked)
+            {
                 picked.push(id);
             }
         }
@@ -609,23 +751,31 @@ pub fn calc_parent_odds(profile: &AppProfile) -> ParentOdds {
     let has = |id: &str| p.p1_unique == id || p.p2_unique == id;
     let mut audits = Vec::new();
     let tgt = get_target(&profile.target_id);
-    if profile.style == Style::Front && tgt.id != "tt" && !has("angling") {
-        audits.push("WARN: Front Runner missing Seiun Sky (Angling and Scheming) — #1 Front accel!".into());
-    }
-    if tgt.id == "cm23" && profile.style == Style::Pace && has("dober") {
-        audits.push("TRAP: CM23 Pace Chaser should NOT run Moving Past — fight for Top 3 w/ Banquet!".into());
-    }
-    if tgt.id == "cm23" && matches!(profile.style, Style::Front | Style::Pace) && has("banquet") {
-        audits.push("OK: NY Kitasan (Bring on the Banquet!) works inside CM23 Accel Zone.".into());
-    }
-    if matches!(profile.style, Style::Late | Style::End) && !has("dober") && !has("iron") {
-        audits.push("TIP: Consider Mejiro Dober (Moving Past) and/or Mejiro Ryan (Iron!) for Corner 3 accel.".into());
-    }
-    if tgt.id == "tt" && !has("goldship_564") {
-        audits.push("TIP: Summer Gold Ship (564 Escapades) is the #1 Team Trials scoring inherit!".into());
-    }
-    if tgt.id == "cm26" && !has("tarumae") {
-        audits.push("TIP: Hokko Tarumae (Shine On, Tomakomai!) is the premier Dirt Mile inherit.".into());
+    if is_debuffer_target(tgt.id) {
+        if !has("goldship_564") {
+            audits.push("WARN: Debuffer missing Summer Gold Ship (564 Escapades) inherit — required for Keen Eye / Dominator backup!".into());
+        } else {
+            audits.push("OK: Summer Gold Ship (564 Escapades) equipped — keep ZERO extra Golds to avoid diluting 564!".into());
+        }
+    } else {
+        if profile.style == Style::Front && tgt.id != "tt" && !has("angling") {
+            audits.push("WARN: Front Runner missing Seiun Sky (Angling and Scheming) — #1 Front accel!".into());
+        }
+        if tgt.id == "cm23" && profile.style == Style::Pace && has("dober") {
+            audits.push("TRAP: CM23 Pace Chaser should NOT run Moving Past — fight for Top 3 w/ Banquet!".into());
+        }
+        if tgt.id == "cm23" && matches!(profile.style, Style::Front | Style::Pace) && has("banquet") {
+            audits.push("OK: NY Kitasan (Bring on the Banquet!) works inside CM23 Accel Zone.".into());
+        }
+        if matches!(profile.style, Style::Late | Style::End) && !has("dober") && !has("iron") {
+            audits.push("TIP: Consider Mejiro Dober (Moving Past) and/or Mejiro Ryan (Iron!) for Corner 3 accel.".into());
+        }
+        if tgt.id == "tt" && !has("goldship_564") {
+            audits.push("TIP: Summer Gold Ship (564 Escapades) is the #1 Team Trials scoring inherit!".into());
+        }
+        if tgt.id == "cm26" && !has("tarumae") {
+            audits.push("TIP: Hokko Tarumae (Shine On, Tomakomai!) is the premier Dirt Mile inherit.".into());
+        }
     }
     if audits.is_empty() {
         audits.push("OK: Parent uniques look well-aligned with your active goal & style.".into());
@@ -688,7 +838,14 @@ pub fn evaluate_turn(profile: &AppProfile) -> TurnEvaluation {
     let tree = analyze_tree(&run.frags);
     let len = run.frags.len();
 
-    let target_color = if phase.is_red_setup || matches!(phase.special_race, Some("WBC") | Some("SWBC")) || phase.is_finale_t0 {
+    let is_debuff = is_debuffer_target(&profile.target_id);
+    let target_color = if is_debuff {
+        if matches!(phase.special_race, Some("WBC") | Some("SWBC")) {
+            FragColor::R
+        } else {
+            FragColor::B
+        }
+    } else if phase.is_red_setup || matches!(phase.special_race, Some("WBC") | Some("SWBC")) || phase.is_finale_t0 {
         FragColor::R
     } else if phase.stage == "jr" && run.lvl_blue < 1 {
         FragColor::B
@@ -798,6 +955,9 @@ pub fn evaluate_turn(profile: &AppProfile) -> TurnEvaluation {
     if phase.is_finale_t0 {
         alerts.push("Finale Turn 0 Math: Red gives only +7 All Stats & +28 SP (+35% of +20 All / +80 SP).".into());
     }
+    if is_debuff && (phase.is_finale_extra || phase.is_finale_t0) {
+        alerts.push("DEBUFF FINAL CHECK: DO NOT evolve Dominator (removes debuff!) and DO NOT buy Divine Speed / extra Golds (dilutes 564!).".into());
+    }
     let obj_guard = run.obj_next && (len == 0 || len == 4) && phase.is_red_setup;
     if obj_guard {
         alerts.push(format!("OBJECTIVE RACE GUARD: At {len}/8 shards w/ forced 2× Objective Race next turn — take a 1-shard turn first!"));
@@ -839,7 +999,7 @@ pub fn evaluate_turn(profile: &AppProfile) -> TurnEvaluation {
         } else {
             0.0
         };
-        let hint_ev = if o.hint { if phase.stage == "jr" { 11.0 } else { 7.0 } } else { 0.0 };
+        let hint_ev = if o.hint { if is_debuff { 28.0 } else if phase.stage == "jr" { 11.0 } else { 7.0 } } else { 0.0 };
         let bond_ev = o.cards as f32 * if phase.stage == "jr" { 6.5 } else { 2.0 };
         let wit_en_ev = if i == 4 {
             if run.energy < 60 { 18.0 } else { 9.0 }
