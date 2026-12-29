@@ -580,6 +580,110 @@ pub const CARD_DATAMINE: &[CardDatamine] = &[
             CardLbStats { fb: 20, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 40, bonded_mood_eff: 0, sprio: 65, unique_sprio: 0, stat_bonus: [1, 0, 0, 0, 0, 1], bonded_stat_bonus: [1, 1, 1, 1, 1, 1], init_stats: [0, 0, 25, 0, 0], init_bond: 30, race_bonus: 5, hint_lv: 3, hint_freq: 50, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
         ],
     },
+    CardDatamine {
+        id: "gold_city_spd",
+        card_id: 30014,
+        unique: UniqueRule::None,
+        events: CardEventStats { stats: [20, 20, 0, 0, 0, 50], energy: 0, bond: 5 },
+        lbs: [
+            CardLbStats { fb: 15, unique_fb: 0, te: 5, bonded_te: 0, mood_eff: 20, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [1, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [20, 0, 0, 0, 0], init_bond: 20, race_bonus: 0, hint_lv: 2, hint_freq: 40, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 16, unique_fb: 0, te: 5, bonded_te: 0, mood_eff: 23, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [1, 0, 1, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [20, 0, 0, 0, 0], init_bond: 21, race_bonus: 0, hint_lv: 2, hint_freq: 45, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 18, unique_fb: 0, te: 5, bonded_te: 0, mood_eff: 26, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [1, 0, 1, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [20, 0, 0, 0, 0], init_bond: 23, race_bonus: 0, hint_lv: 3, hint_freq: 50, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 20, unique_fb: 0, te: 5, bonded_te: 0, mood_eff: 30, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [1, 0, 1, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [20, 0, 0, 0, 0], init_bond: 25, race_bonus: 5, hint_lv: 3, hint_freq: 55, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 20, unique_fb: 0, te: 5, bonded_te: 0, mood_eff: 30, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [1, 0, 1, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [20, 0, 0, 0, 0], init_bond: 25, race_bonus: 10, hint_lv: 4, hint_freq: 60, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+        ],
+    },
+    CardDatamine {
+        id: "rudolf_stam_ssr",
+        card_id: 30090,
+        unique: UniqueRule::None,
+        events: CardEventStats { stats: [0, 20, 0, 0, 0, 10], energy: 50, bond: 5 },
+        lbs: [
+            CardLbStats { fb: 20, unique_fb: 0, te: 5, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 20, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 15, race_bonus: 0, hint_lv: 2, hint_freq: 40, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 21, unique_fb: 0, te: 6, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 25, unique_sprio: 0, stat_bonus: [0, 0, 0, 1, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 16, race_bonus: 0, hint_lv: 2, hint_freq: 42, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 23, unique_fb: 0, te: 8, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 30, unique_sprio: 0, stat_bonus: [0, 0, 0, 1, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 18, race_bonus: 0, hint_lv: 2, hint_freq: 45, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 25, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 35, unique_sprio: 0, stat_bonus: [0, 0, 0, 1, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 20, race_bonus: 5, hint_lv: 2, hint_freq: 47, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 25, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 35, unique_sprio: 0, stat_bonus: [0, 0, 0, 1, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 20, race_bonus: 10, hint_lv: 3, hint_freq: 50, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+        ],
+    },
+    CardDatamine {
+        id: "rudolf_stam_sr",
+        card_id: 20058,
+        unique: UniqueRule::None,
+        events: CardEventStats { stats: [0, 30, 0, 0, 0, 0], energy: 0, bond: 5 },
+        lbs: [
+            CardLbStats { fb: 15, unique_fb: 10, te: 5, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 50, unique_sprio: 0, stat_bonus: [0, 1, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 25, 0, 0, 0], init_bond: 15, race_bonus: 0, hint_lv: 2, hint_freq: 30, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 16, unique_fb: 10, te: 5, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 53, unique_sprio: 0, stat_bonus: [0, 1, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 26, 0, 0, 0], init_bond: 16, race_bonus: 1, hint_lv: 2, hint_freq: 32, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 18, unique_fb: 10, te: 5, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 57, unique_sprio: 0, stat_bonus: [0, 1, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 27, 0, 0, 0], init_bond: 18, race_bonus: 3, hint_lv: 2, hint_freq: 35, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 20, unique_fb: 10, te: 5, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 61, unique_sprio: 0, stat_bonus: [0, 1, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 28, 0, 0, 0], init_bond: 20, race_bonus: 5, hint_lv: 2, hint_freq: 37, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 20, unique_fb: 10, te: 5, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 65, unique_sprio: 0, stat_bonus: [0, 1, 0, 0, 0, 1], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 30, 0, 0, 0], init_bond: 20, race_bonus: 5, hint_lv: 2, hint_freq: 40, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+        ],
+    },
+    CardDatamine {
+        id: "seiun_wit_sr",
+        card_id: 20050,
+        unique: UniqueRule::None,
+        events: CardEventStats { stats: [15, 25, 0, 0, 0, 0], energy: 0, bond: 5 },
+        lbs: [
+            CardLbStats { fb: 15, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 40, bonded_mood_eff: 0, sprio: 35, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 25, race_bonus: 5, hint_lv: 0, hint_freq: 0, wit_rec: 3, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 16, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 42, bonded_mood_eff: 0, sprio: 38, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 26, race_bonus: 5, hint_lv: 1, hint_freq: 20, wit_rec: 3, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 18, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 45, bonded_mood_eff: 0, sprio: 42, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 27, race_bonus: 5, hint_lv: 1, hint_freq: 25, wit_rec: 3, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 20, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 47, bonded_mood_eff: 0, sprio: 46, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 28, race_bonus: 5, hint_lv: 2, hint_freq: 30, wit_rec: 3, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 20, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 50, bonded_mood_eff: 0, sprio: 50, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 1], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 30, race_bonus: 5, hint_lv: 2, hint_freq: 30, wit_rec: 4, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+        ],
+    },
+    CardDatamine {
+        id: "nature_wit_sr",
+        card_id: 20026,
+        unique: UniqueRule::None,
+        events: CardEventStats { stats: [0, 0, 0, 0, 8, 15], energy: 0, bond: 20 },
+        lbs: [
+            CardLbStats { fb: 15, unique_fb: 0, te: 5, bonded_te: 0, mood_eff: 20, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 25, race_bonus: 5, hint_lv: 0, hint_freq: 0, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 16, unique_fb: 0, te: 6, bonded_te: 0, mood_eff: 23, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 26, race_bonus: 5, hint_lv: 0, hint_freq: 0, wit_rec: 1, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 18, unique_fb: 0, te: 12, bonded_te: 0, mood_eff: 26, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 20], init_bond: 27, race_bonus: 5, hint_lv: 0, hint_freq: 0, wit_rec: 3, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 20, unique_fb: 0, te: 13, bonded_te: 0, mood_eff: 30, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 20], init_bond: 28, race_bonus: 5, hint_lv: 0, hint_freq: 0, wit_rec: 3, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 20, unique_fb: 0, te: 15, bonded_te: 0, mood_eff: 30, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 1, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 20], init_bond: 30, race_bonus: 5, hint_lv: 0, hint_freq: 0, wit_rec: 3, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+        ],
+    },
+    CardDatamine {
+        id: "aoi_pal_sr",
+        card_id: 20021,
+        unique: UniqueRule::None,
+        events: CardEventStats { stats: [10, 10, 20, 10, 20, 65], energy: 240, bond: 10 },
+        lbs: [
+            CardLbStats { fb: 0, unique_fb: 0, te: 0, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 20, race_bonus: 0, hint_lv: 0, hint_freq: 0, wit_rec: 0, energy_disc: 20, fail_prot: 30, event_eff: 25, event_rec: 40 },
+            CardLbStats { fb: 0, unique_fb: 0, te: 0, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 10], init_bond: 21, race_bonus: 0, hint_lv: 0, hint_freq: 0, wit_rec: 0, energy_disc: 21, fail_prot: 31, event_eff: 26, event_rec: 42 },
+            CardLbStats { fb: 0, unique_fb: 0, te: 0, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 15], init_bond: 22, race_bonus: 0, hint_lv: 0, hint_freq: 0, wit_rec: 0, energy_disc: 22, fail_prot: 32, event_eff: 27, event_rec: 45 },
+            CardLbStats { fb: 0, unique_fb: 0, te: 0, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 20], init_bond: 23, race_bonus: 0, hint_lv: 0, hint_freq: 0, wit_rec: 0, energy_disc: 23, fail_prot: 33, event_eff: 28, event_rec: 47 },
+            CardLbStats { fb: 0, unique_fb: 0, te: 5, bonded_te: 0, mood_eff: 0, bonded_mood_eff: 0, sprio: 0, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 20], init_bond: 25, race_bonus: 0, hint_lv: 0, hint_freq: 0, wit_rec: 0, energy_disc: 25, fail_prot: 35, event_eff: 30, event_rec: 50 },
+        ],
+    },
+    CardDatamine {
+        id: "rice_stam_ssr",
+        card_id: 30023,
+        unique: UniqueRule::None,
+        events: CardEventStats { stats: [0, 10, 0, 10, 0, -10], energy: 0, bond: 5 },
+        lbs: [
+            CardLbStats { fb: 15, unique_fb: 0, te: 0, bonded_te: 0, mood_eff: 40, bonded_mood_eff: 0, sprio: 20, unique_sprio: 0, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 12, race_bonus: 0, hint_lv: 2, hint_freq: 30, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 16, unique_fb: 0, te: 0, bonded_te: 0, mood_eff: 42, bonded_mood_eff: 0, sprio: 25, unique_sprio: 0, stat_bonus: [0, 0, 0, 1, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 13, race_bonus: 0, hint_lv: 2, hint_freq: 33, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 18, unique_fb: 10, te: 0, bonded_te: 0, mood_eff: 45, bonded_mood_eff: 0, sprio: 30, unique_sprio: 0, stat_bonus: [0, 0, 0, 1, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 15, race_bonus: 0, hint_lv: 2, hint_freq: 56, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 20, unique_fb: 10, te: 0, bonded_te: 0, mood_eff: 47, bonded_mood_eff: 0, sprio: 35, unique_sprio: 0, stat_bonus: [0, 0, 0, 1, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 15, race_bonus: 1, hint_lv: 2, hint_freq: 60, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 20, unique_fb: 10, te: 0, bonded_te: 0, mood_eff: 50, bonded_mood_eff: 0, sprio: 35, unique_sprio: 0, stat_bonus: [0, 0, 0, 1, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 15, race_bonus: 5, hint_lv: 2, hint_freq: 60, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+        ],
+    },
+    CardDatamine {
+        id: "yaeno_pow",
+        card_id: 30032,
+        unique: UniqueRule::None,
+        events: CardEventStats { stats: [15, 10, 25, 0, 0, 10], energy: 40, bond: 0 },
+        lbs: [
+            CardLbStats { fb: 15, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 30, bonded_mood_eff: 0, sprio: 0, unique_sprio: 20, stat_bonus: [0, 0, 0, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 15, race_bonus: 0, hint_lv: 2, hint_freq: 40, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 16, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 33, bonded_mood_eff: 0, sprio: 0, unique_sprio: 20, stat_bonus: [0, 0, 1, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 16, race_bonus: 0, hint_lv: 2, hint_freq: 45, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 18, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 36, bonded_mood_eff: 0, sprio: 0, unique_sprio: 20, stat_bonus: [0, 0, 1, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 18, race_bonus: 0, hint_lv: 3, hint_freq: 50, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 20, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 40, bonded_mood_eff: 0, sprio: 0, unique_sprio: 20, stat_bonus: [0, 0, 1, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 20, race_bonus: 5, hint_lv: 3, hint_freq: 55, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+            CardLbStats { fb: 20, unique_fb: 0, te: 10, bonded_te: 0, mood_eff: 40, bonded_mood_eff: 0, sprio: 0, unique_sprio: 20, stat_bonus: [0, 0, 1, 0, 0, 0], bonded_stat_bonus: [0, 0, 0, 0, 0, 0], init_stats: [0, 0, 0, 0, 0], init_bond: 20, race_bonus: 10, hint_lv: 4, hint_freq: 60, wit_rec: 0, energy_disc: 0, fail_prot: 0, event_eff: 0, event_rec: 0 },
+        ],
+    },
 ];
 
 pub fn get_card_datamine(id: &str) -> Option<&'static CardDatamine> {
@@ -600,6 +704,7 @@ pub fn card_lb_stats(card: &CardInfo, lb: u8) -> (CardLbStats, CardEventStats, U
         CardType::Guts => [0, 0, 0, 1, 0, card.sp_bonus],
         CardType::Wit => [0, 0, 0, 0, 1, card.sp_bonus],
         CardType::Group => [0, 0, 0, 0, 0, card.sp_bonus],
+        CardType::Pal => [0, 0, 0, 0, 0, card.sp_bonus],
     };
     let base_fb = if card.fb > 0 { card.fb } else if card.rarity == Rarity::SSR { 25 } else { 20 };
     let base_te = card.te;

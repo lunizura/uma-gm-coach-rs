@@ -427,6 +427,29 @@ impl AppProfile {
         self.parents.p2_unique = "banquet".into();
     }
 
+    pub fn load_debuffer_preset(&mut self) {
+        self.target_id = "debuff_med".into();
+        self.trainee_id = "grass".into();
+        self.style = Style::End;
+        self.growth = [20, 0, 10, 0, 0];
+        self.unique_is_speed = false;
+        self.parents.p2_unique = "goldship_564".into();
+        self.owned.clear();
+        for (k, v) in [
+            ("prog", 1u8),
+            ("marvelous_wit_sr", 4),
+            ("rudolf_stam_sr", 4),
+            ("seiun_wit_sr", 4),
+            ("aoi_pal_sr", 4),
+            ("air_groove_sr", 4),
+            ("rice_stam_ssr", 4),
+            ("daiwa_wit_sr", 4),
+        ] {
+            self.owned.insert(k.into(), v);
+        }
+        self.deck = crate::core::auto_build_deck(self).0;
+    }
+
     pub fn sample_shard(color: FragColor, frag_type: FragType) -> Shard {
         Shard { color, frag_type }
     }

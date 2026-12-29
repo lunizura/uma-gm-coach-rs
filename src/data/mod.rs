@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum CardType {
     Group,
+    Pal,
     Speed,
     Wit,
     Stamina,
@@ -17,6 +18,7 @@ impl CardType {
     pub fn as_str(&self) -> &'static str {
         match self {
             CardType::Group => "Group",
+            CardType::Pal => "Pal",
             CardType::Speed => "Speed",
             CardType::Wit => "Wit",
             CardType::Stamina => "Stamina",
@@ -24,8 +26,9 @@ impl CardType {
             CardType::Power => "Power",
         }
     }
-    pub const ALL: [CardType; 6] = [
+    pub const ALL: [CardType; 7] = [
         CardType::Group,
+        CardType::Pal,
         CardType::Speed,
         CardType::Wit,
         CardType::Stamina,
@@ -446,7 +449,7 @@ pub const CARDS: &[CardDef] = &[
         id: "mr_cb", name: "Mr. C.B.", aliases: &["mr cb", "mr. c.b."],
         card_type: CardType::Wit, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 1, power: 86.0, zero_bond: false,
         gold_skill: "Encroaching Shadow", tier: "S", pull_verdict: "End Closer Queen",
-        note: "End Closer queen (Encroaching Shadow / Straightaway Spurt); +1 Spd/+2 Wit/+1 SP bonded.",
+        note: "End Closer queen (Encroaching Shadow / Straightaway Spurt / Intense Gaze for End debuffers); +1 Spd/+2 Wit/+1 SP bonded.",
     },
     CardDef {
         id: "oguri_wit", name: "Oguri Cap", aliases: &["oguri wit"],
@@ -475,8 +478,8 @@ pub const CARDS: &[CardDef] = &[
     CardDef {
         id: "marvelous_wit_sr", name: "Marvelous Sunday", aliases: &["marvelous wit sr"],
         card_type: CardType::Wit, rarity: Rarity::SR, hl: 2, rb: 10, sp_bonus: 0, power: 73.0, zero_bond: false,
-        gold_skill: "—", tier: "F2P A", pull_verdict: "Budget Wit",
-        note: "Strong generic F2P Wit (10% RB, 55% Mood, HL2).",
+        gold_skill: "—", tier: "F2P A / Debuff SS", pull_verdict: "Budget Wit / Debuff MVP",
+        note: "CM Debuffer MVP: Hesitant Front Runners + Hesitant Pace Chasers hints! 10% RB, 55% Mood, HL2.",
     },
     CardDef {
         id: "fuku_wit_sr", name: "Matikanefukukitaru", aliases: &["fuku wit sr"],
@@ -566,7 +569,7 @@ pub const CARDS: &[CardDef] = &[
         id: "air_groove_sr", name: "Air Groove", aliases: &["air groove sr"],
         card_type: CardType::Guts, rarity: Rarity::SR, hl: 2, rb: 10, sp_bonus: 0, power: 75.0, zero_bond: false,
         gold_skill: "—", tier: "F2P S", pull_verdict: "Best Budget Guts",
-        note: "10% TE, 10% RB, 45% Mood, 60 SPrio — great budget Guts!",
+        note: "10% TE, 10% RB, 45% Mood, 60 SPrio — also gives Hesitant/Flustered End Closers debuffs!",
     },
     CardDef {
         id: "oguri_guts_sr", name: "Oguri Cap", aliases: &["oguri guts sr"],
@@ -598,6 +601,54 @@ pub const CARDS: &[CardDef] = &[
         gold_skill: "Project L'Arc Meta", tier: "FUTURE SS+", pull_verdict: "SAVE 300+ PULLS (Apr 2027!)",
         note: "Every account's #1 future target! +1 all stats/SP bonded, +1 Spd/+1 SP, HL3. Lasts ~1 year!",
     },
+    CardDef {
+        id: "gold_city_spd", name: "Gold City (Run(my)way)", aliases: &["gold city speed", "run my way", "keen eye"],
+        card_type: CardType::Speed, rarity: Rarity::SSR, hl: 4, rb: 10, sp_bonus: 0, power: 72.0, zero_bond: false,
+        gold_skill: "Keen Eye", tier: "Debuff SS", pull_verdict: "DEBUFF BORROW (Med 564+Dom)",
+        note: "Required for Keen Eye on Dominator + 564 Escapades Med debuffers! HL4, 10% RB, +50 En; skip on Long.",
+    },
+    CardDef {
+        id: "rudolf_stam_ssr", name: "Symboli Rudolf", aliases: &["rudolf stam ssr", "symboli rudolf ssr"],
+        card_type: CardType::Stamina, rarity: Rarity::SSR, hl: 3, rb: 10, sp_bonus: 0, power: 75.0, zero_bond: false,
+        gold_skill: "Tether / Subdued ×4", tier: "Debuff SS", pull_verdict: "Best Debuff Stam",
+        note: "Best Subdued ×4 + Tether hint card (HL3, 10% RB, 50% HF). Prefer over R Wit Rudolf!",
+    },
+    CardDef {
+        id: "rudolf_stam_sr", name: "Symboli Rudolf", aliases: &["rudolf stam sr", "symboli rudolf sr"],
+        card_type: CardType::Stamina, rarity: Rarity::SR, hl: 2, rb: 5, sp_bonus: 1, power: 70.0, zero_bond: false,
+        gold_skill: "—", tier: "Debuff S (F2P)", pull_verdict: "Budget Subdued + Tether",
+        note: "Budget Subdued + Tether hints (HL2, 40% HF, +1 SP Bonus). Better than R Wit Rudolf!",
+    },
+    CardDef {
+        id: "seiun_wit_sr", name: "Seiun Sky", aliases: &["seiun wit sr", "seiun sky wit"],
+        card_type: CardType::Wit, rarity: Rarity::SR, hl: 2, rb: 5, sp_bonus: 1, power: 72.0, zero_bond: false,
+        gold_skill: "—", tier: "Debuff S (F2P)", pull_verdict: "Hesitant Late Wit",
+        note: "Hesitant Late Surgers hints + strong F2P Wit (10% TE, 50% Mood, +1 SP Bonus, HL2).",
+    },
+    CardDef {
+        id: "nature_wit_sr", name: "Nice Nature", aliases: &["nice nature wit sr", "nature wit sr"],
+        card_type: CardType::Wit, rarity: Rarity::SR, hl: 0, rb: 5, sp_bonus: 0, power: 70.0, zero_bond: false,
+        gold_skill: "—", tier: "Debuff A (F2P)", pull_verdict: "Debuff Wit Flex",
+        note: "Hesitant Late / Sharp Gaze / Murmur hints + 15% TE (cannot use when training Nice Nature).",
+    },
+    CardDef {
+        id: "aoi_pal_sr", name: "Aoi Kiryuin", aliases: &["aoi kiryuin", "aoi pal"],
+        card_type: CardType::Pal, rarity: Rarity::SR, hl: 0, rb: 0, sp_bonus: 0, power: 70.0, zero_bond: false,
+        gold_skill: "—", tier: "Debuff S (F2P)", pull_verdict: "Hesitant End + 240 SP",
+        note: "Pal card: Hesitant End Closers + Subdued Front Runners + ~240 event SP & −25% En / −35% Fail!",
+    },
+    CardDef {
+        id: "rice_stam_ssr", name: "Rice Shower (Story)", aliases: &["rice shower story", "rice stam ssr"],
+        card_type: CardType::Stamina, rarity: Rarity::SSR, hl: 2, rb: 5, sp_bonus: 0, power: 70.0, zero_bond: false,
+        gold_skill: "—", tier: "Debuff A (FREE)", pull_verdict: "FREE Story Welfare",
+        note: "Subdued/Flustered Pace Chasers hints! 2LB+ unique unlocks +10% FB & +20% Hint Freq.",
+    },
+    CardDef {
+        id: "yaeno_pow", name: "Yaeno Muteki", aliases: &["yaeno power", "yaeno muteki pow"],
+        card_type: CardType::Power, rarity: Rarity::SSR, hl: 4, rb: 10, sp_bonus: 0, power: 82.0, zero_bond: false,
+        gold_skill: "Playtime / Late Debuffs", tier: "Debuff S", pull_verdict: "Event 1: Late Debuffs",
+        note: "Event 1 GUARANTEES Hesitant Late Surgers + Subdued Late Surgers! HL4, 60% HF, 10% RB, 10% TE.",
+    },
 ];
 
 pub const UMAS: &[UmaDef] = &[
@@ -623,7 +674,7 @@ pub const UMAS: &[UmaDef] = &[
     UmaDef { id: "teio", name: "Tokai Teio (OG)", style: Style::Pace, growth: [20, 10, 0, 0, 0], unique_is_speed: true, best_dists: "Med", evo_tier: "A", evo_skills: "Spring Triple Crown secret", schedule_alert: "Consider Red on Sr Takarazuka if healthy; skip if Kikuka/TSS drains stats.", recommended_inherits: "Banquet / Shooting Star" },
     UmaDef { id: "bakushin", name: "Sakura Bakushin O", style: Style::Front, growth: [20, 0, 0, 0, 10], unique_is_speed: true, best_dists: "Sprint", evo_tier: "A", evo_skills: "Sprinters Stakes ×2 secret", schedule_alert: "Very easy Autumn gap to set Red; double Sprinters S. win = +15 Spd, +45 SP, Hot Topic.", recommended_inherits: "Angling / Blossom" },
     UmaDef { id: "kris_s", name: "Symboli Kris S", style: Style::Late, growth: [0, 15, 0, 0, 15], unique_is_speed: true, best_dists: "Long/Med", evo_tier: "A", evo_skills: "Claw Forward (Dec 20)", schedule_alert: "Win 8 G1s (Corner Adept ○) + 9th G1 (Nimble Navigator!). Good dead-turn G1 excuse.", recommended_inherits: "Moving Past / Iron! / Laurel" },
-    UmaDef { id: "grass", name: "Grass Wonder", style: Style::Late, growth: [20, 0, 10, 0, 0], unique_is_speed: true, best_dists: "Mile/Med", evo_tier: "B", evo_skills: "Starter-friendly schedule", schedule_alert: "Recommended starter trainee: forgiving Autumn window & clean pace.", recommended_inherits: "Moving Past / Iron!" },
+    UmaDef { id: "grass", name: "Grass Wonder", style: Style::Late, growth: [20, 0, 10, 0, 0], unique_is_speed: true, best_dists: "Mile/Med • Debuff", evo_tier: "B", evo_skills: "Innate Dominator (starter-friendly)", schedule_alert: "DO NOT EVOLVE Dominator on Speed Debuffer (Yamato Nadeshiko removes debuff)! Register as End Closer.", recommended_inherits: "564 Escapades (Debuff) / Moving Past" },
     UmaDef { id: "bamboo", name: "Bamboo Memory", style: Style::Late, growth: [10, 0, 10, 10, 0], unique_is_speed: true, best_dists: "Mile/Sprint", evo_tier: "A", evo_skills: "Ready for a Red-Hot Tech! + Peak Disc.", schedule_alert: "Adds Accel to Full of Vigor & Rising Dragon on Final Corner!", recommended_inherits: "Moving Past / Iron!" },
     UmaDef { id: "hishi_ama", name: "Hishi Amazon (OG)", style: Style::End, growth: [0, 0, 20, 10, 0], unique_is_speed: true, best_dists: "Mile/Med", evo_tier: "A", evo_skills: "Cry of Victory + Pororoca Roar", schedule_alert: "Fixes broken Unyielding trigger for End Closers!", recommended_inherits: "Moving Past / Iron!" },
     UmaDef { id: "akebono", name: "Hishi Akebono", style: Style::Pace, growth: [10, 0, 20, 0, 0], unique_is_speed: true, best_dists: "Sprint", evo_tier: "A", evo_skills: "Full Tank! (+4s 0.15 m/s) + Always Hungry", schedule_alert: "Strong Sprint/LoH #2 Pace threat.", recommended_inherits: "Blossom / SFV" },
@@ -634,6 +685,11 @@ pub const UMAS: &[UmaDef] = &[
     UmaDef { id: "neo", name: "Neo Universe [Jan]", style: Style::Pace, growth: [10, 10, 0, 0, 10], unique_is_speed: true, best_dists: "Med", evo_tier: "SS (Jan)", evo_skills: "Luminescence Current Speed + 0.25 inherit!", schedule_alert: "Upcoming Jan 2027 Medium Queen & elite parent!", recommended_inherits: "Banquet / Shooting Star" },
     UmaDef { id: "laurel", name: "Sakura Laurel [Jan]", style: Style::Late, growth: [0, 20, 10, 0, 0], unique_is_speed: false, best_dists: "Long", evo_tier: "SS (Jan)", evo_skills: "Powercrept Long Recovery + secret Claw Forward!", schedule_alert: "Upcoming Jan 2027 Long Late Queen (CM24 Aries!).", recommended_inherits: "Moving Past / Iron!" },
     UmaDef { id: "sirius", name: "Sirius Symboli [Mar]", style: Style::Pace, growth: [10, 10, 0, 0, 10], unique_is_speed: true, best_dists: "Med (2400m)", evo_tier: "S (Mar)", evo_skills: "+0.30 accel 2400m inherit", schedule_alert: "Upcoming Mar 2027 2400m specialist & parent.", recommended_inherits: "Banquet / Shooting Star" },
+    UmaDef { id: "tachyon", name: "Agnes Tachyon (OG)", style: Style::Pace, growth: [20, 0, 0, 0, 10], unique_is_speed: false, best_dists: "Med • Debuff", evo_tier: "B (Debuff S)", evo_skills: "Innate Dominator + Race Planner", schedule_alert: "#2 CM23 Dominator debuffer — DO NOT EVOLVE Dominator into Latent One! Register as End Closer.", recommended_inherits: "564 Escapades (Debuff)" },
+    UmaDef { id: "rudolf", name: "Symboli Rudolf (OG)", style: Style::End, growth: [0, 20, 0, 10, 0], unique_is_speed: true, best_dists: "Med/Long • Debuff", evo_tier: "B (Debuff S)", evo_skills: "Innate Dominator + Emperor's Divine Might", schedule_alert: "Innate Dominator debuffer — DO NOT EVOLVE Dominator! Register as End Closer.", recommended_inherits: "564 Escapades (Debuff)" },
+    UmaDef { id: "nice_nature", name: "Nice Nature (OG)", style: Style::Late, growth: [0, 0, 20, 0, 10], unique_is_speed: true, best_dists: "Med/Long • Debuff", evo_tier: "Debuff S", evo_skills: "Mystifying Murmur + All-Seeing Eyes", schedule_alert: "#1 Stamina Debuffer (Mystifying Murmur + All-Seeing Eyes as Late Surger)! Great in Long / 1+2 Debuff.", recommended_inherits: "564 Escapades (Debuff)" },
+    UmaDef { id: "wed_mayano", name: "Mayano Top Gun (Wed.)", style: Style::Pace, growth: [10, 10, 0, 0, 10], unique_is_speed: true, best_dists: "Med/Long • Debuff", evo_tier: "Debuff A", evo_skills: "Mystifying Murmur (Soft White Whisper)", schedule_alert: "Mystifying Murmur Stamina Debuffer / Med-Long ace! Do not evolve Murmur if pure stam-killer.", recommended_inherits: "564 Escapades / Banquet" },
+    UmaDef { id: "goldship_summer", name: "Gold Ship (Summer)", style: Style::End, growth: [0, 20, 10, 0, 0], unique_is_speed: true, best_dists: "Med/Long • Parent", evo_tier: "B (Parent SS)", evo_skills: "564 Escapades (triggers 2 random Golds!)", schedule_alert: "#1 Debuffer & TT Parent! Inherited 564 Escapades forces 1 unused Gold ignoring all conditions.", recommended_inherits: "Moving Past / Iron!" },
 ];
 
 pub const EVENTS: &[EventDef] = &[
@@ -859,15 +915,28 @@ pub const SKILLS: &[SkillDef] = &[
     SkillDef { id: "sk_thh", name: "Tail Held High", base_sp: 120, tier: "A+", timing: "Buy after Finals", verdict: "Top mid-race velocity", is_trap: false, note: "Pairs well w/ skill-dense GM builds" },
     SkillDef { id: "sk_conc", name: "Concentration", base_sp: 160, tier: "S (LoH)", timing: "Buy after Finals", verdict: "Core LoH anti-late-start!", is_trap: false, note: "Prevents losing 200pt 1-2-3 LoH finishes" },
     SkillDef { id: "sk_iw", name: "Iron Will", base_sp: 180, tier: "D", timing: "SKIP", verdict: "TRAP — unreliable recovery!", is_trap: true, note: "Avoid spending SP" },
+    SkillDef { id: "sk_dom", name: "Dominator", base_sp: 200, tier: "SS (Debuff)", timing: "Buy after Finals", verdict: "DO NOT EVOLVE on Debuffer!", is_trap: false, note: "−0.25 m/s × 3s late-race (Med, pos 6–9). Evolving converts it to self-Speed!" },
+    SkillDef { id: "sk_keen", name: "Keen Eye", base_sp: 200, tier: "S (Debuff)", timing: "Buy after Finals", verdict: "564 Med only (skip Long!)", is_trap: false, note: "−0.20 m/s × 3s (Mile normally; forced via 564 Escapades on Med). Gold City SSR Spd." },
+    SkillDef { id: "sk_564", name: "564 Escapades", base_sp: 200, tier: "SS (Debuff/TT)", timing: "Buy after Finals", verdict: "Mandatory on Debuffers & TT!", is_trap: false, note: "Inherited Summer Golshi unique: triggers 1 random unused Gold ignoring conditions." },
+    SkillDef { id: "sk_mm", name: "Mystifying Murmur", base_sp: 200, tier: "A (Debuff)", timing: "Buy after Finals", verdict: "Stam-killer / 1+2 Debuff", is_trap: false, note: "Med mid-race HP drain (−3%, requires blocked ≥1s). Nice Nature / Wed. Mayano." },
+    SkillDef { id: "sk_ase", name: "All-Seeing Eyes", base_sp: 200, tier: "A (Debuff)", timing: "Buy after Finals", verdict: "Late Surger only!", is_trap: false, note: "Nice Nature Late Surger HP drain in FoV (skip if running End Closer)." },
+    SkillDef { id: "sk_hf", name: "Hesitant Front Runners", base_sp: 130, tier: "S (Debuff)", timing: "Buy after Finals", verdict: "#1 white debuff in CM23!", is_trap: false, note: "−0.10 m/s × 3s vs Fronts (guaranteed trigger). Marvelous Sunday SR Wit." },
+    SkillDef { id: "sk_hp", name: "Hesitant Pace Chasers", base_sp: 130, tier: "S (Debuff)", timing: "Buy after Finals", verdict: "#2 white debuff in CM23!", is_trap: false, note: "−0.10 m/s × 3s vs Pace (guaranteed trigger). Marvelous Sunday SR Wit." },
+    SkillDef { id: "sk_hl", name: "Hesitant Late Surgers", base_sp: 130, tier: "A (Debuff)", timing: "Buy after Finals", verdict: "Core white speed debuff", is_trap: false, note: "−0.10 m/s × 3s vs Late. Seiun Sky SR Wit / Yaeno Muteki SSR Pow Event 1." },
+    SkillDef { id: "sk_he", name: "Hesitant End Closers", base_sp: 130, tier: "A (Debuff)", timing: "Buy after Finals", verdict: "Core white speed debuff", is_trap: false, note: "−0.10 m/s × 3s vs End. Aoi Kiryuin SR Pal / Air Groove SR Guts." },
+    SkillDef { id: "sk_sfp", name: "Subdued Front / Pace", base_sp: 130, tier: "B+ (Debuff)", timing: "Buy after Finals", verdict: "Early-race HP drain", is_trap: false, note: "Symboli Rudolf SR/SSR Stam (or Aoi SR Front). Pressures greedy 700-Stam builds." },
+    SkillDef { id: "sk_frz", name: "Frenzied (Any Style)", base_sp: 130, tier: "D (TRAP)", timing: "SKIP", verdict: "TRAP — boosts enemy if they survive!", is_trap: true, note: "Extends Rushed by +5s, increasing opponent speed if they have enough stamina!" },
 ];
 
 pub const TARGETS: &[TargetDef] = &[
-    TargetDef { id: "cm23", label: "CM #23 Pisces (Nakayama 2000m • Med • Firm)", short: "CM #23 Pisces", window: "LIVE DEC 18", track: "Nakayama 2000m • Turf Med Right • Spring/Sunny/Firm", dist: "Medium", surf: "Turf", firm: true, is_loh: false, stats: [1500, 700, 1200, 600, 1200], pink: "Medium", mech: "Angling+Banquet (FR), Banquet+Head-On+NN (Pace), Dober+NN+Shooting Star+Brink (Late/End)", top_umas: "NY Kitasan (#1), Ines, Bourbon, Xmas Oguri*, Teio, Oguri, Tamamo, Doto, Eishin", notes: ">1000 Wit unlocks 400m downhill stamina save! Power wins long mid-race uphills." },
-    TargetDef { id: "cm24", label: "CM #24 Aries (Kyoto 3200m • Long • Firm)", short: "CM #24 Aries", window: "JAN 2027", track: "Kyoto 3200m • Turf Long Right (Tenno Sho Spr)", dist: "Long", surf: "Turf", firm: true, is_loh: false, stats: [1500, 1250, 1100, 600, 1100], pink: "Long", mech: "Encroaching Shadow (End), Claw Forward (Late), Monster (Pace). Borrow McQueen Stam!", top_umas: "Mr. C.B., Sakura Laurel, NY Kitasan, Taishin, NY Diamond, Kris S, Gold Ship", notes: "Mandatory 2 Gold Recoveries + McQueen/Creek Stam card!" },
+    TargetDef { id: "cm23", label: "CM #23 Pisces (Nakayama 2000m • Med • Firm)", short: "CM #23 Pisces", window: "DEC 18–24", track: "Nakayama 2000m • Turf Med Right • Spring/Sunny/Firm", dist: "Medium", surf: "Turf", firm: true, is_loh: false, stats: [1500, 700, 1200, 600, 1200], pink: "Medium", mech: "Angling+Banquet (FR), Banquet+Head-On+NN (Pace), Dober+NN+Shooting Star+Brink (Late/End)", top_umas: "NY Kitasan (#1), Ines, Bourbon, Xmas Oguri*, Teio, Oguri, Tamamo, Doto, Eishin", notes: "uma.moe live meta: FFD (2 Front + 1 Debuffer) = 56.0% WR! >1000 Wit unlocks 400m downhill stamina save." },
+    TargetDef { id: "cm24", label: "CM #24 Aries (Kyoto 3200m • Long • Firm)", short: "CM #24 Aries", window: "JAN 8, 2027", track: "Kyoto 3200m • Turf Long Right (Tenno Sho Spr)", dist: "Long", surf: "Turf", firm: true, is_loh: false, stats: [1500, 1250, 1100, 600, 1100], pink: "Long", mech: "Encroaching Shadow (End), Claw Forward (Late), Monster (Pace). Borrow McQueen Stam!", top_umas: "Mr. C.B., Sakura Laurel, NY Kitasan, Taishin, NY Diamond, Kris S, Gold Ship", notes: "Mandatory 2 Gold Recoveries + McQueen/Creek Stam card! Stamina debuffers deadly on 3200m." },
     TargetDef { id: "loh1", label: "LoH #1 (Tokyo 2400m • Med • Random)", short: "LoH #1 (Debut)", window: "JAN/FEB 2027", track: "Tokyo 2400m • Turf Med Left • Random weather/ground", dist: "Medium", surf: "Turf", firm: false, is_loh: true, stats: [1500, 1000, 1200, 600, 1200], pink: "Medium", mech: "12 runners w/ NPCs! Front/Pace dodge traffic; Concentration prevents late starts.", top_umas: "Ines Fujin OG, NY Kitasan, Val. Bourbon, Neo Universe, Tanino Gimlet, Sirius", notes: "+1 Rec safe vs Heavy; skip Firm-only greens; value Concentration." },
     TargetDef { id: "cm25", label: "CM #25 Mile (Tokyo 1600m • Mile • Firm)", short: "CM #25 Mile", window: "FEB 2027", track: "Tokyo 1600m • Turf Mile Left (Victoria/Yasuda)", dist: "Mile", surf: "Turf", firm: true, is_loh: false, stats: [1500, 650, 1300, 700, 1200], pink: "Mile", mech: "High Voltage (Gold City Guts #1–5) + SFV / Moving Past / Lightning Surge / Str. Spurt", top_umas: "Daitaku Helios, Wed. Air Groove, Daiichi Ruby, Camp Taiki, Oguri, Bamboo", notes: "0 Gold Rec needed. High Voltage is #1 accel!" },
     TargetDef { id: "loh2", label: "LoH #2 (Nakayama 1200m • Sprint • Random)", short: "LoH #2 Sprint", window: "MAR 2027", track: "Nakayama 1200m • Turf Sprint Right • Random", dist: "Sprint", surf: "Turf", firm: false, is_loh: true, stats: [1500, 500, 1350, 800, 1200], pink: "Sprint", mech: "Fast Front/Pace breakaway; Raise the Pitch, TTL, Concentration; HV N/A on Sprint.", top_umas: "Aston Machan, Sports Fest Bakushin, Hishi Akebono, Oguri Cap, Pearl, Ruby", notes: "Guts decks thrive!" },
     TargetDef { id: "cm26", label: "CM #26 Dirt (Funabashi 1600m • Dirt Mile)", short: "CM #26 Dirt", window: "APR 2027", track: "Funabashi 1600m • Dirt Mile Left", dist: "Mile", surf: "Dirt", firm: false, is_loh: false, stats: [1500, 650, 1300, 700, 1200], pink: "Dirt", mech: "Stack 5–6 greens on Copano Rickey! Shine On, Tomakomai!, High Voltage, SFV", top_umas: "Copano Rickey (#1), Smart Falcon, Agnes Digital, Hokko Tarumae, Wonder Acute", notes: "Dirt fan checks: 40k/60k/80k." },
+    TargetDef { id: "debuff_med", label: "CM Debuffer — Speed/Hybrid (Med • 564+Dom+Keen Eye)", short: "Debuffer (Med)", window: "EVERGREEN", track: "Medium CM (2000–2400m) • Register End Closer", dist: "Medium", surf: "Turf", firm: true, is_loh: false, stats: [750, 650, 650, 400, 1200], pink: "Medium", mech: "Dominator + Keen Eye (Gold City Spd) + 564 Escapades + Hesitant ×4. ZERO other Golds!", top_umas: "Grass Wonder (OG), Agnes Tachyon (OG), Symboli Rudolf (OG); Nice Nature (Late)", notes: "Spam Blue Wisdom in GM for hint floods! NEVER evolve Dominator or buy Divine Speed." },
+    TargetDef { id: "debuff_long", label: "CM Debuffer — 564 Dom / Stam Killer (Long 3200m)", short: "Debuffer (Long)", window: "CM24 ARIES", track: "Long CM (3200m) • End Closer (or Late for ASE)", dist: "Long", surf: "Turf", firm: true, is_loh: false, stats: [750, 850, 650, 400, 1200], pink: "Long", mech: "Dominator + 564 ONLY (skip Keen Eye!) or Stam-killer Subdued/Flustered + Siphon/ASE.", top_umas: "Grass Wonder, Symboli Rudolf, Agnes Tachyon, Nice Nature (Late), Wed. Mayano", notes: "Drop Keen Eye so 564 guarantees Dominator! Spam Blue Wisdom in GM for red hints." },
     TargetDef { id: "tt", label: "Team Trials / High Rating (UF–UE Push)", short: "Team Trials", window: "EVERGREEN", track: "Class 6 • All distances", dist: "Medium", surf: "Turf", firm: false, is_loh: false, stats: [1500, 800, 1300, 900, 1250], pink: "Medium", mech: "1200 Wit + cheap universal skills + Summer Gold Ship inherit (564 Escapades).", top_umas: "3 different Running Styles per distance", notes: "Maximize total triggered skills + rating." },
     TargetDef { id: "parent", label: "Parent / Spark Run (24-G1 + SS+ Rank)", short: "Parent Run", window: "EVERGREEN", track: "Tiara / Crown 24-G1 route", dist: "Medium", surf: "Turf", firm: false, is_loh: false, stats: [1150, 800, 1150, 650, 1100], pink: "Medium", mech: "SS+ Rank shifts stars 20/70/10% (vs <SS 45/50/5%)!", top_umas: "Any 3★+ target inherit parent", notes: "Use 30 TP Spark Reroll if great run rolls bad 1★ Blue!" },
 ];
@@ -884,7 +953,7 @@ pub const UNIQUE_INHERITS: &[UniqueInheritDef] = &[
     UniqueInheritDef { id: "shooting_star", name: "Special Week — Shooting Star", style: "Any", note: "Current Speed accel extender." },
     UniqueInheritDef { id: "pulse", name: "Oguri Cap — Triumphant Pulse", style: "Any", note: "Huge 200m finish velocity." },
     UniqueInheritDef { id: "osole", name: "NY TM Opera O — O Sole Suo!", style: "Any", note: "Strong late velocity on Med/Long." },
-    UniqueInheritDef { id: "goldship_564", name: "Summer Gold Ship — 564 Escapades", style: "TT", note: "#1 Team Trials scoring parent!" },
+    UniqueInheritDef { id: "goldship_564", name: "Summer Gold Ship — 564 Escapades", style: "Debuff/TT", note: "#1 Debuffer (triggers Keen Eye/Dominator via 564) & Team Trials inherit!" },
     UniqueInheritDef { id: "tarumae", name: "Hokko Tarumae — Shine On, Tomakomai!", style: "Pace/Late", note: "Premier Dirt Mile accel/carryover." },
     UniqueInheritDef { id: "neo", name: "Neo Universe [Jan] — Mid Velocity", style: "Pace/Late", note: "Powercrept +0.25 m/s mid-race velocity." },
     UniqueInheritDef { id: "laurel", name: "Sakura Laurel [Jan] — Long Recovery", style: "Non-Front", note: "Powercrept Long stamina recovery." },
@@ -931,4 +1000,6 @@ pub const UG_TRAPS: &[(&str, &str)] = &[
     ("10. Running Under-Uncapped SSRs", "Use MLB SRs over 0–1LB stat SSRs (except 0LB Progenitors)."),
     ("11. Ignoring White Sparks & Race Bonus", "Leaves −500+ Effective SP & key accels off the table."),
     ("12. Buying Wisdom of the Sea / Bad Evos", "Random early accel ≠ Groundwork! Always buy Divine Speed & FCM."),
+    ("13. Evolving Dominator on a Debuffer", "Grass/Tachyon/Rudolf Evos turn Dominator into a self-Speed skill — DECLINE evolution!"),
+    ("14. Buying Extra Golds / Divine Speed on a 564 Debuffer", "Every non-debuff Gold dilutes 564 Escapades' random pick (skip Divine Speed & Maestro!)."),
 ];
