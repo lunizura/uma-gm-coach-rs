@@ -7,11 +7,12 @@ use eframe::egui::{self, Color32, ColorImage, CornerRadius, FontId, Pos2, Rect, 
 
 use crate::core::{
     all_cards, analyze_tree, appearance_probs, apply_turn_choice, auto_build_deck,
-    calc_parent_odds, deck_telemetry, discounted_sp, eff_stat, effective_card_lb,
-    eval_card_single_lb, evaluate_card_gm, evaluate_turn, find_card, get_phase, get_target,
-    get_uma, grade_run_checkpoint, lb_label, race_reward, simulate_deck_gm, simulate_training_gain,
-    sort_slots_hint_pruning, white_spark_loop_odds, white_spark_proc_2_aprils, PresentCard,
-    RiskTag, TrainingSimInput, TreeStatus,
+    calc_parent_odds, course_preset_for_target, deck_telemetry, discounted_sp, eff_stat,
+    effective_card_lb, eval_card_single_lb, evaluate_card_gm, evaluate_race_physics,
+    evaluate_turn, find_card, get_phase, get_target, get_uma, grade_run_checkpoint,
+    is_debuffer_target, lb_label, race_reward, simulate_deck_gm, simulate_training_gain,
+    sort_slots_hint_pruning, white_spark_loop_odds, white_spark_proc_2_aprils, DistProf,
+    GroundCond, PresentCard, RaceSimInput, RiskTag, TrainingSimInput, TreeStatus,
 };
 use crate::data::{
     card_lb_stats, CardType, CustomCard, FragColor, FragType, Rarity, Shard, EN_RED_BY_LVL,
@@ -257,12 +258,30 @@ pub struct CoachApp {
     quick_fail: u8,
     add_frag_type: FragType,
     prev_compact: bool,
+
+    // Exact Race Physics & Stamina / Debuff Survival Calculator
+    rp_dist: u32,
+    rp_dirt: bool,
+    rp_ground: GroundCond,
+    rp_downhill: u32,
+    rp_dist_prof: DistProf,
+    rp_gold_recs: u8,
+    rp_white_recs: u8,
+    rp_divine: bool,
+    rp_restraint: bool,
+    rp_murmurs: u8,
+    rp_eyes: u8,
+    rp_w_hp: u8,
+    rp_doms: u8,
+    rp_keens: u8,
+    rp_hesit: u8,
 }
 
 impl CoachApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let profile = AppProfile::load();
         let prev_compact = profile.settings.compact_hud;
+        let (d_m, d_dirt, d_g, d_dh) = course_preset_for_target(&profile.target_id);
         let (tx_cmd, rx_msg) = spawn_worker(cc.egui_ctx.clone());
         let app = Self {
             profile,
@@ -312,6 +331,21 @@ impl CoachApp {
             quick_fail: 15,
             add_frag_type: FragType::Stat,
             prev_compact,
+            rp_dist: d_m,
+            rp_dirt: d_dirt,
+            rp_ground: d_g,
+            rp_downhill: d_dh,
+            rp_dist_prof: DistProf::S,
+            rp_gold_recs: 0,
+            rp_white_recs: 0,
+            rp_divine: true,
+            rp_restraint: false,
+            rp_murmurs: 0,
+            rp_eyes: 0,
+            rp_w_hp: 0,
+            rp_doms: 1,
+            rp_keens: 0,
+            rp_hesit: 1,
         };
         app.apply_theme(&cc.egui_ctx);
         app
@@ -1216,6 +1250,16 @@ impl CoachApp {
             }
             if ui.button("Load F2P Preset").clicked() { self.profile.load_f2p_preset(); self.save(); }
             if ui.button("Load Whale CM23").clicked() { self.profile.load_whale_preset(); self.save(); }
+            if ui.button("Load Debuffer Preset").clicked() {
+                self.profile.load_debuffer_preset();
+                let (d_m, d_dirt, d_g, d_dh) = course_preset_for_target(&self.profile.target_id);
+                self.rp_dist = d_m;
+                self.rp_dirt = d_dirt;
+                self.rp_ground = d_g;
+                self.rp_downhill = d_dh;
+                self.save();
+                self.toast("Loaded CM Debuffer preset (Grass Wonder + 564 Escapades)!");
+            }
             if ui.button(RichText::new("Auto-Build Best Deck").strong().color(color_blue(dark))).clicked() {
                 let (deck, borrow) = auto_build_deck(&self.profile);
                 self.profile.deck = deck;
@@ -1868,7 +1912,7 @@ impl CoachApp {
                     ui.label(RichText::new(h).strong().size(11.5));
                 }
                 ui.end_row();
-                for t in TARGETS.iter().take(6) {
+                for t in TARGETS.iter().take(8) {
                     let mark = if t.id == self.profile.target_id { "★ " } else { "" };
                     ui.label(RichText::new(format!("{mark}{} ({})", t.short, t.window)).strong());
                     ui.label(RichText::new(t.track).size(11.5));
@@ -1877,6 +1921,120 @@ impl CoachApp {
                     ui.end_row();
                 }
             });
+        });
+
+        ui.add_space(6.0);
+        let rp = evaluate_race_physics(&RaceSimInput {
+            dist_m: self.rp_dist,
+            is_dirt: self.rp_dirt,
+            ground: self.rp_ground,
+            style: self.profile.style,
+            dist_prof: self.rp_dist_prof,
+            mood: self.profile.run.mood.clone(),
+            raw_stats: self.profile.run.stats,
+            gold_recs: self.rp_gold_recs,
+            white_recs: self.rp_white_recs,
+            has_divine_speed: self.rp_divine,
+            has_restraint: self.rp_restraint,
+            downhill_m: self.rp_downhill,
+            enemy_murmurs: self.rp_murmurs,
+            enemy_eyes: self.rp_eyes,
+            enemy_white_hp_debuffs: self.rp_w_hp,
+            enemy_dominators: self.rp_doms,
+            enemy_keen_eyes: self.rp_keens,
+            enemy_hesitants: self.rp_hesit,
+        });
+        ui.group(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Exact Race Physics & Stamina / Debuff Survival Calculator").strong().size(14.0));
+                if is_debuffer_target(&self.profile.target_id) {
+                    ui.label(RichText::new("DEBUFFER MODE").strong().color(color_red(dark)));
+                }
+                if ui.button("Sync Target Track").clicked() {
+                    let (d_m, d_dirt, d_g, d_dh) = course_preset_for_target(&self.profile.target_id);
+                    self.rp_dist = d_m;
+                    self.rp_dirt = d_dirt;
+                    self.rp_ground = d_g;
+                    self.rp_downhill = d_dh;
+                }
+            });
+            ui.label(
+                RichText::new(format!(
+                    "Live input: {}/{}/{}/{}/{} • {} • Mood: {} (umamusu.wiki/Game:Mechanics)",
+                    self.profile.run.stats[0],
+                    self.profile.run.stats[1],
+                    self.profile.run.stats[2],
+                    self.profile.run.stats[3],
+                    self.profile.run.stats[4],
+                    self.profile.style.as_str(),
+                    self.profile.run.mood
+                ))
+                .weak()
+                .size(11.5),
+            );
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Dist:");
+                ui.add(egui::DragValue::new(&mut self.rp_dist).range(1000..=3600).speed(100).suffix("m"));
+                ui.checkbox(&mut self.rp_dirt, "Dirt");
+                ui.label("Ground:");
+                egui::ComboBox::from_id_salt("rp_ground").width(74.0).selected_text(self.rp_ground.label()).show_ui(ui, |ui| {
+                    for g in GroundCond::ALL {
+                        ui.selectable_value(&mut self.rp_ground, g, g.label());
+                    }
+                });
+                ui.label("Downhill:");
+                ui.add(egui::DragValue::new(&mut self.rp_downhill).range(0..=1200).speed(50).suffix("m"));
+                ui.label("Dist Prof:");
+                egui::ComboBox::from_id_salt("rp_dprof").width(48.0).selected_text(self.rp_dist_prof.label()).show_ui(ui, |ui| {
+                    for dp in DistProf::ALL {
+                        ui.selectable_value(&mut self.rp_dist_prof, dp, dp.label());
+                    }
+                });
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Own Recs:");
+                ui.add(egui::DragValue::new(&mut self.rp_gold_recs).range(0..=5).prefix("Gold:"));
+                ui.add(egui::DragValue::new(&mut self.rp_white_recs).range(0..=8).prefix("White:"));
+                ui.checkbox(&mut self.rp_divine, "Divine Speed");
+                ui.checkbox(&mut self.rp_restraint, "Restraint (-3% Rush)");
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Enemy HP Debuffs:");
+                ui.add(egui::DragValue::new(&mut self.rp_murmurs).range(0..=4).prefix("Murmur:"));
+                ui.add(egui::DragValue::new(&mut self.rp_eyes).range(0..=4).prefix("Eyes:"));
+                ui.add(egui::DragValue::new(&mut self.rp_w_hp).range(0..=8).prefix("White:"));
+                ui.separator();
+                ui.label("Speed Debuffs:");
+                ui.add(egui::DragValue::new(&mut self.rp_doms).range(0..=4).prefix("Dom:"));
+                ui.add(egui::DragValue::new(&mut self.rp_keens).range(0..=4).prefix("Keen:"));
+                ui.add(egui::DragValue::new(&mut self.rp_hesit).range(0..=6).prefix("Hesit:"));
+            });
+            ui.separator();
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(format!("Skill Proc: {:.1}%", rp.skill_proc_pct)).strong().color(color_blue(dark)));
+                ui.separator();
+                ui.label(RichText::new(format!("Rushed: {:.1}%", rp.rushed_chance_pct)).strong().color(if rp.rushed_chance_pct > 14.0 { color_yellow(dark) } else { color_green(dark) }));
+                ui.separator();
+                ui.label(RichText::new(format!("Max Spurt: {:.2} m/s", rp.max_spurt_speed)).strong());
+                ui.label(RichText::new(format!("(StamLB +{:.3} m/s • ConservePow +{:.3} m/s²)", rp.stam_limit_break_mps, rp.conserve_power_accel)).weak().size(11.5));
+            });
+            let (verdict, vcol) = if rp.survives_rushed_and_debuffs {
+                ("SURVIVES (Rushed + Debuffs)", color_green(dark))
+            } else if rp.survives_clean {
+                ("CLEAN ONLY — Vulnerable to Rush/Debuffs", color_yellow(dark))
+            } else {
+                ("RUNS OUT OF HP (Clean!)", color_red(dark))
+            };
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(format!("HP Verdict: {verdict}")).strong().color(vcol));
+                ui.label(format!("(Margin clean {:+.0} / worst {:+.0} HP)", rp.hp_margin_clean, rp.hp_margin_rushed_debuffed));
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(format!("Req Raw Stam → Clean: {} | Rushed: {} | vs Debuffs: {}", rp.req_stam_clean, rp.req_stam_rushed, rp.req_stam_debuffed)).strong());
+                ui.separator();
+                ui.label(RichText::new(format!("Speed Debuff Loss: {:.2} lengths", rp.speed_debuff_lengths_lost)).strong().color(if rp.speed_debuff_lengths_lost > 0.0 { color_red(dark) } else { color_green(dark) }));
+            });
+            ui.label(RichText::new(format!("Max HP: {:.0} (Avail after debuffs: {:.0}) • Need Clean/Rushed: {:.0}/{:.0} • Guts Spurt Mult: ×{:.3}", rp.max_hp, rp.hp_avail_after_debuffs, rp.hp_needed_clean, rp.hp_needed_rushed, rp.guts_hp_mult)).weak().size(11.5));
         });
 
         ui.add_space(6.0);
@@ -1897,7 +2055,7 @@ impl CoachApp {
         });
 
         ui.add_space(6.0);
-        ui.collapsing("Top 12 UG Traps Quick-Check", |ui| {
+        ui.collapsing("Top 14 UG & Debuffer Traps Quick-Check", |ui| {
             for (title, desc) in UG_TRAPS {
                 ui.label(RichText::new(*title).strong());
                 ui.label(RichText::new(*desc).weak().size(12.0));
