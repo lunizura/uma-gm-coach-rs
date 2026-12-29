@@ -1,6 +1,6 @@
 [package]
 name = "uma_gm_coach"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Fast, read-only native Rust overlay & account companion for Umamusume Global (Grandmasters: Legacies Immortal)."
 

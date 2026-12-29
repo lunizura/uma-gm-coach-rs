@@ -12,7 +12,13 @@ A fast, **100% read-only** native Rust desktop companion & floating overlay for 
 
 - **Zero external installs on Windows:** Uses built-in Win32 GDI capture (`PrintWindow` with `BitBlt` fallback) and Windows 10/11 WinRT `OcrEngine`.
 - **100% read-only & safe:** Only takes window screenshots like your eyes do. Never reads game memory, injects DLLs, or sends mouse/keyboard inputs.
-- **Covers everything:** Live Training Turns & 8-Slot Insight Tree, Exact Datamined Training Gain Calculator, Support Card Efficiency Comparator & Auto-Deck Builder (HL4→0 Hint Pruning), Projected Career Stats & Rainbow Odds, Umas & Evolved Skills, Veteran Parents & Spark Looping Math, Dialogue Events, SP/Skill Shop Calculator, PvP/Glue Benchmarks, and live ROI Calibration.
+- **Covers everything:** Live Training Turns & 8-Slot Insight Tree, Exact Datamined Training Gain Calculator, Exact Cygames Race Physics & Stamina / Debuff Survival Calculator, Support Card Efficiency Comparator & Auto-Deck Builder (HL4→0 Hint Pruning + CM Debuffer Mode), Projected Career Stats & Rainbow Odds, Umas & Evolved Skills, Veteran Parents & Spark Looping Math, Dialogue Events, SP/Skill Shop Calculator, PvP/Glue Benchmarks, and live ROI Calibration.
+
+## What's New in v0.3.0 (Exact Race Physics & CM Debuffer Mode)
+
+- **Exact Cygames Race Physics & Stamina / Debuff Survival Calculator (`Tab 6: PvP & Glue Check`):** Implements the `umamusu.wiki/Game:Mechanics` equations fed live by your current run stats, running style, and mood — Wit skill proc %, Rushed (Kakari) % (with Restraint `-3%`), `MaxHP`, Guts Spurt drain multiplier, `>1200` Stamina Limit Break speed bonus (`≥2101m`), `>1200` Conserve Power accel bonus, downhill HP savings, enemy HP & speed-debuff lengths lost, and Clean / Rushed / vs-Debuffs required raw Stamina. Includes a **Sync Target Track** button and `debuff_med` / `debuff_long` targets in the PvP calendar.
+- **Full CM Debuffer Mode (48 Datamined Cards & `CardType::Pal`):** Added `CardType::Pal`, 8 datamined debuffer support cards (40 → 48 cards total, with 2LB welfare overrides for `rice_stam_ssr` and `nature_wit_sr`), 5 debuffer/parent Umas (`tachyon`, `rudolf`, `nice_nature`, `wed_mayano`, `goldship_summer`), 11 debuffer skills, and Traps #13–#14 (`Top 14 UG & Debuffer Traps Quick-Check`).
+- **Load Debuffer Preset & Debuffer-Aware Engine:** New **Load Debuffer Preset** button in `Tab 2` configures Grass Wonder + `564 Escapades` + `debuff_med` and borrows Gold City Speed (`Keen Eye`); `auto_build_deck` prevents same-character card/trainee conflicts, `calc_parent_odds` audits `564 Escapades`, and `evaluate_turn` prioritizes Blue Wisdom hint floods (`hint_ev = 28.0`) and warns during the finale never to evolve `Dominator` or buy extra Golds.
 
 ## What's New in v0.2.0 (Exact Datamined Math Engine)
 

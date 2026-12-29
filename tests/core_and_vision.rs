@@ -1,11 +1,15 @@
 use uma_gm_coach::core::{
-    analyze_tree, appearance_probs, auto_build_deck, calc_parent_odds, deck_telemetry,
-    discounted_sp, eff_stat, effective_fb_mult, evaluate_card_gm, evaluate_turn, find_card,
-    grade_run_checkpoint, race_reward, simulate_deck_gm, simulate_training_gain,
-    white_spark_loop_odds, white_spark_proc_2_aprils, PresentCard, RiskTag, TrainingSimInput,
+    analyze_tree, appearance_probs, auto_build_deck, calc_parent_odds, conserve_power_accel_bonus,
+    course_preset_for_target, deck_telemetry, discounted_sp, eff_stat, effective_fb_mult,
+    evaluate_card_gm, evaluate_race_physics, evaluate_turn, find_card, grade_run_checkpoint,
+    race_reward, rushed_chance_pct, simulate_deck_gm, simulate_training_gain,
+    stamina_limit_break_bonus, white_spark_loop_odds, white_spark_proc_2_aprils,
+    wit_skill_proc_pct, DistProf, PresentCard, RaceSimInput, RiskTag, TrainingSimInput,
     TreeStatus,
 };
-use uma_gm_coach::data::{card_lb_stats, FragColor, FragType, Rarity, Shard, CARDS};
+use uma_gm_coach::data::{
+    card_lb_stats, FragColor, FragType, Rarity, Shard, Style, CARD_DATAMINE, CARDS,
+};
 use uma_gm_coach::state::{ActiveWisdom, AppProfile, RectNorm, RunState};
 use uma_gm_coach::vision::{
     classify_shard_bar, detect_energy_pct, match_card, match_event, match_skills, match_uma,
@@ -489,4 +493,183 @@ fn test_sr_vs_ssr_lv_to_lb_and_profile_compat() {
     assert!(!loaded.practice_perfect);
     assert!(!loaded.practice_poor);
 }
+
+#[test]
+fn test_debuffer_mode_cards_deck_and_turn_ev() {
+    assert_eq!(CARD_DATAMINE.len(), 48, "Expected 48 datamined cards in v0.3.0");
+
+    let mut prof = AppProfile::default();
+    let gc = find_card(&prof, "gold_city_spd").expect("gold_city_spd must exist");
+    assert_eq!(gc.rarity, Rarity::SSR);
+
+    // 2LB welfare unique cliffs: rice_stam_ssr (unique_fb) & nature_wit_sr (te / init Wit)
+    let rice = find_card(&prof, "rice_stam_ssr").expect("rice_stam_ssr must exist");
+    let (r1, _, _) = card_lb_stats(&rice, 1);
+    let (r2, _, _) = card_lb_stats(&rice, 2);
+    assert_eq!(r1.unique_fb, 0);
+    assert_eq!(r2.unique_fb, 10);
+
+    let nat_sr = find_card(&prof, "nature_wit_sr").expect("nature_wit_sr must exist");
+    let (n1, _, _) = card_lb_stats(&nat_sr, 1);
+    let (n2, _, _) = card_lb_stats(&nat_sr, 2);
+    assert_eq!(n1.te, 6);
+    assert_eq!(n2.te, 12); // +1 natural LB step + 5 from 2LB unique
+    assert_eq!(n2.init_stats[4], n1.init_stats[4] + 20);
+
+    // Preset loads debuff_med and borrows gold_city_spd; switching to debuff_long excludes it
+    prof.load_debuffer_preset();
+    assert_eq!(prof.target_id, "debuff_med");
+    assert_eq!(prof.deck[5], "gold_city_spd");
+
+    let mut long_prof = prof.clone();
+    long_prof.target_id = "debuff_long".into();
+    let (long_deck, long_borrow) = auto_build_deck(&long_prof);
+    assert_ne!(long_borrow, "gold_city_spd");
+    assert!(!long_deck.iter().any(|id| id == "gold_city_spd"));
+
+    // Same-character conflict prevention: rudolf SSR/SR and nice_nature Power SSR/Wit SR
+    let mut conflict_prof = prof.clone();
+    conflict_prof.owned.insert("rudolf_stam_ssr".into(), 4);
+    conflict_prof.owned.insert("rudolf_stam_sr".into(), 4);
+    conflict_prof.owned.insert("nature_pow".into(), 4);
+    conflict_prof.owned.insert("nature_wit_sr".into(), 4);
+    let (c_deck, _) = auto_build_deck(&conflict_prof);
+    assert!(
+        !(c_deck.iter().any(|id| id == "rudolf_stam_ssr")
+            && c_deck.iter().any(|id| id == "rudolf_stam_sr")),
+        "Deck must not pair two Rudolf cards: {c_deck:?}"
+    );
+    assert!(
+        !(c_deck.iter().any(|id| id == "nature_pow")
+            && c_deck.iter().any(|id| id == "nature_wit_sr")),
+        "Deck must not pair two Nice Nature cards: {c_deck:?}"
+    );
+
+    // Trainee conflict prevention: Rudolf trainee must exclude both Rudolf support cards
+    let mut rudolf_trainee = prof.clone();
+    rudolf_trainee.trainee_id = "rudolf".into();
+    rudolf_trainee.owned.insert("rudolf_stam_ssr".into(), 4);
+    rudolf_trainee.owned.insert("rudolf_stam_sr".into(), 4);
+    let (r_deck, _) = auto_build_deck(&rudolf_trainee);
+    assert!(
+        !r_deck.iter().any(|id| id == "rudolf_stam_ssr" || id == "rudolf_stam_sr"),
+        "Rudolf trainee deck must exclude Rudolf cards: {r_deck:?}"
+    );
+
+    // Parent audit warns if missing Summer Gold Ship (564 Escapades)
+    let ok_odds = calc_parent_odds(&prof);
+    assert!(ok_odds.audits.iter().any(|a| a.contains("564 Escapades") && a.starts_with("OK:")));
+    let mut missing_564 = prof.clone();
+    missing_564.parents.p1_unique = "angling".into();
+    missing_564.parents.p2_unique = "banquet".into();
+    let warn_odds = calc_parent_odds(&missing_564);
+    assert!(warn_odds.audits.iter().any(|a| a.contains("564 Escapades") && a.starts_with("WARN:")));
+
+    // evaluate_turn prefers Blue Wisdom shards & boosts hints in debuffer mode
+    let mut t_prof = prof.clone();
+    t_prof.run.frags.clear();
+    t_prof.run.phase_id = "cl_1".into();
+    t_prof.run.lvl_red = 0;
+    t_prof.run.lvl_blue = 3;
+    t_prof.run.lvl_yellow = 0;
+    for i in 0..5 {
+        t_prof.run.facilities[i].on = i < 2;
+        t_prof.run.facilities[i].gain = 20;
+        t_prof.run.facilities[i].sp = 10;
+        t_prof.run.facilities[i].cards = 1;
+        t_prof.run.facilities[i].fail_pct = 0;
+        t_prof.run.facilities[i].cnt = 1;
+        t_prof.run.facilities[i].rainbow = false;
+        t_prof.run.facilities[i].prog = false;
+        t_prof.run.facilities[i].hint = false;
+    }
+    t_prof.run.facilities[0].color = FragColor::B;
+    t_prof.run.facilities[0].hint = true;
+    t_prof.run.facilities[1].color = FragColor::R;
+    let eval = evaluate_turn(&t_prof);
+    let spd_row = eval.rows.iter().find(|r| r.id == "spd").unwrap();
+    let stam_row = eval.rows.iter().find(|r| r.id == "stam").unwrap();
+    assert!(
+        spd_row.net_ev > stam_row.net_ev + 35.0,
+        "Expected Blue+Hint ({:.1}) far above Red no-hint ({:.1}) in debuffer mode",
+        spd_row.net_ev,
+        stam_row.net_ev
+    );
+    assert!(spd_row.tree_note.contains("B"));
+
+    // Finale check alert fires in debuffer mode
+    let mut f_prof = t_prof.clone();
+    f_prof.run.phase_id = "fin_t0".into();
+    let fin_eval = evaluate_turn(&f_prof);
+    assert!(fin_eval.alerts.iter().any(|a| a.contains("DO NOT evolve Dominator")));
+}
+
+#[test]
+fn test_exact_race_physics_and_stamina_survival() {
+    assert!((wit_skill_proc_pct(1200.0) - 92.5).abs() < 1e-6);
+    assert!((wit_skill_proc_pct(900.0) - 90.0).abs() < 1e-6);
+    assert!((rushed_chance_pct(1200.0, false) - 9.74).abs() < 0.05);
+    assert!(
+        (rushed_chance_pct(1200.0, true) - (rushed_chance_pct(1200.0, false) - 3.0)).abs() < 1e-6
+    );
+
+    assert!(stamina_limit_break_bonus(1400, 3200) > 0.0);
+    assert_eq!(stamina_limit_break_bonus(1400, 2000), 0.0);
+    assert_eq!(stamina_limit_break_bonus(1200, 3200), 0.0);
+    assert!(conserve_power_accel_bonus(1400, Style::Front, 2000) > 0.0);
+    assert_eq!(conserve_power_accel_bonus(1200, Style::Front, 2000), 0.0);
+
+    let (d23, dirt23, g23, dh23) = course_preset_for_target("cm23");
+    let (d24, dirt24, g24, dh24) = course_preset_for_target("cm24");
+    let cm23_rep = evaluate_race_physics(&RaceSimInput {
+        dist_m: d23,
+        is_dirt: dirt23,
+        ground: g23,
+        style: Style::Front,
+        dist_prof: DistProf::S,
+        mood: "Great".into(),
+        raw_stats: [1500, 850, 1200, 800, 1200],
+        gold_recs: 0,
+        white_recs: 0,
+        has_divine_speed: true,
+        has_restraint: false,
+        downhill_m: dh23,
+        enemy_murmurs: 0,
+        enemy_eyes: 0,
+        enemy_white_hp_debuffs: 0,
+        enemy_dominators: 1,
+        enemy_keen_eyes: 1,
+        enemy_hesitants: 0,
+    });
+    let cm24_rep = evaluate_race_physics(&RaceSimInput {
+        dist_m: d24,
+        is_dirt: dirt24,
+        ground: g24,
+        style: Style::Front,
+        dist_prof: DistProf::S,
+        mood: "Great".into(),
+        raw_stats: [1500, 850, 1200, 800, 1200],
+        gold_recs: 0,
+        white_recs: 0,
+        has_divine_speed: true,
+        has_restraint: false,
+        downhill_m: dh24,
+        enemy_murmurs: 1,
+        enemy_eyes: 1,
+        enemy_white_hp_debuffs: 0,
+        enemy_dominators: 0,
+        enemy_keen_eyes: 0,
+        enemy_hesitants: 0,
+    });
+    assert!(cm23_rep.survives_clean, "850 Stam + Divine Speed should survive CM23 clean");
+    assert!(!cm24_rep.survives_clean, "850 Stam 0G should die on Kyoto 3200m");
+    assert!(cm24_rep.req_stam_debuffed > cm23_rep.req_stam_debuffed + 400);
+    // 1 Dominator (0.25) + 1 Keen Eye (0.20) on 2000m (dur = 6.0s): (0.45 * 6.0) / 2.5 = 1.08 lengths
+    assert!(
+        (cm23_rep.speed_debuff_lengths_lost - 1.08).abs() < 1e-6,
+        "Expected 1.08 lengths lost, got {}",
+        cm23_rep.speed_debuff_lengths_lost
+    );
+}
+
 
